@@ -1,0 +1,18 @@
+{
+  "name": "ระบบบำรุงรักษาหม้อแปลง - PEA เบตง",
+  "short_name": "บำรุงรักษาหม้อแปลง",
+  "description": "ระบบบันทึกผลการบำรุงรักษาหม้อแปลง การไฟฟ้าส่วนภูมิภาคสาขาเบตง",
+  "start_url": "./login.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FBF8F3",
+  "theme_color": "#3D2352",
+  "lang": "th",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

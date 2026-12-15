@@ -303,3 +303,15 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 }
 .tr-edit-grid input[type="checkbox"], .lt-f input[type="checkbox"], .lt-f input[type="radio"] { width: auto; min-width: 0; flex: 0 0 auto; }
 .tr-edit-grid .tr-check { justify-content: flex-start; }
+
+/* ---------- iPhone (Safari iOS 26): แถบด้านบนเป็นสีทึบ ไม่เป็นหมอก ----------
+   Safari ระบายแถบเวลา/แบตเตอรี่ด้วย "สีพื้นหลังของหน้า" (html) แล้วไล่เบลอลงมา
+   เดิมเป็นสีครีม จึงเห็นเป็นหมอกขาว→ม่วง — ตั้งเป็นสีม่วงเดียวกับแถบหัว
+   ส่วนเนื้อหายังเป็นพื้นครีมเหมือนเดิม (body เต็มจอ) */
+html { background-color: #3D2352; }
+body { min-height: 100vh; min-height: 100dvh; }
+#registry-page, #letter-page, #form-page { min-height: 100vh; min-height: 100dvh; }
+#registry-page, #form-page { background-color: var(--bg-color); }
+@media print { html { background: #fff !important; } }
+.tr-ct-done { background: #E3F4E8; color: #1E6B3A; }
+.tr-ca-multi { display: inline-block; margin-top: 0.2rem; font-size: 0.72rem; font-weight: 600; color: #5B3B80; background: #F1EAF8; border-radius: 6px; padding: 0.05rem 0.4rem; }

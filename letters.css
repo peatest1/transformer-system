@@ -143,3 +143,28 @@
 /* ไม่ให้ส่วนลงนามขาดครึ่งระหว่างหน้า */
 .lt-sign { break-inside: avoid; page-break-inside: avoid; }
 .lt-table thead { display: table-header-group; }
+
+/* ---------- ตารางในหนังสือ ----------
+   เส้นตาราง: ใช้ border แบบ separate (Safari บน iPhone ทำเส้นแบบ collapse หายเมื่อย่อหน้ากระดาษ)
+   1 ลูก = 1 บรรทัด: ชื่อยาวจะย่อขนาดตัวอักษร (lt-fit-*) และตัดด้วย … ถ้ายังยาวเกิน */
+.lt-table { border-collapse: separate; border-spacing: 0; table-layout: fixed;
+    border-top: 1px solid #000; border-left: 1px solid #000; }
+.lt-table th, .lt-table td { border: 0; border-right: 1px solid #000; border-bottom: 1px solid #000; }
+.lt-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.lt-table td.lt-unit-cell.lt-fit-1 { font-size: 13.5pt; }
+.lt-table td.lt-unit-cell.lt-fit-2 { font-size: 12pt; }
+.lt-table td.lt-unit-cell.lt-fit-3 { font-size: 10.5pt; }
+.lt-table .lt-total td, .lt-table .lt-remark-row td { white-space: normal; }
+.lt-remark-row td { border-top: 0 !important; }
+
+/* ---------- เลือกหม้อแปลงในหนังสือ (CA เดียวกันหลายลูก) ---------- */
+.lt-pick-head { font-weight: 700; color: var(--primary-color); margin: 0.6rem 0 0.3rem; }
+.lt-pick-head2 { font-weight: 600; font-size: 0.85rem; color: var(--text-muted); margin-top: 1rem; }
+.lt-pick-row { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.55rem 0.6rem; border: 1px solid var(--border-color);
+    border-radius: 10px; margin-bottom: 0.4rem; cursor: pointer; background: #fff; }
+.lt-pick-row input { margin-top: 0.3rem; flex: 0 0 auto; width: 1.1rem; height: 1.1rem; }
+.lt-pick-row:has(input:checked) { border-color: var(--primary-color); background: #F6F0FA; }
+.lt-pick-main { display: flex; flex-direction: column; font-size: 0.92rem; line-height: 1.35; min-width: 0; }
+.lt-pick-main small { color: var(--text-muted); font-size: 0.78rem; }
+.lt-pick-sub { color: var(--text-muted); font-size: 0.8rem; overflow-wrap: anywhere; }
+.tr-btn[disabled] { opacity: 0.5; pointer-events: none; }

@@ -241,15 +241,79 @@
         renderEditor();
     }
 
+    const nameKey = tr => String(tr.name || '').replace(/\s+/g, '').replace(/\(.*$/, '');
+
+    // แจ้งวาระจากหม้อแปลง 1 ลูก: ถ้าผู้ใช้ไฟรายนี้มีหม้อแปลงหลายลูก (CA เดียวกัน หรือชื่อเดียวกันคนละ CA)
+    // ให้เลือกก่อนว่าจะใส่ลูกไหนในหนังสือฉบับเดียวกัน
     async function openNotice(id) {
         await TRUI.load();
         const tr = TRUI.find(id);
         if (!tr) return;
+        const all = TRUI.data().filter(x => x.active !== false || x.id === tr.id);
         const key = customerKey(tr);
-        const group = TRUI.data().filter(x => x.active !== false && customerKey(x) === key);
-        const pre = new Set(group.filter(needsNotice).map(x => x.id));
-        pre.add(tr.id);
-        await startNotice(settings => [buildNoticeLetter(group, settings, pre)], false);
+        const byPea = (a, b) => String(a.peaNo || '').localeCompare(String(b.peaNo || ''));
+        const same = all.filter(x => customerKey(x) === key).sort(byPea);
+        const nk = nameKey(tr);
+        const similar = nk.length >= 4 ? all.filter(x => customerKey(x) !== key && nameKey(x) === nk).sort(byPea) : [];
+        if (same.length + similar.length <= 1) {
+            await startNotice(settings => [buildNoticeLetter([tr], settings, new Set([tr.id]))], false);
+            return;
+        }
+        showPicker(tr, same, similar);
+    }
+
+    let pickState = null;
+    function showPicker(tr, same, similar) {
+        pickState = { tr, items: same.concat(similar) };
+        let m = $('lt-pick-modal');
+        if (!m) {
+            m = document.createElement('div');
+            m.id = 'lt-pick-modal';
+            m.className = 'tr-modal';
+            m.innerHTML = `<div class="tr-modal-box">
+                <div class="tr-modal-head"><h3 class="tr-modal-title">📄 เลือกหม้อแปลงในหนังสือ</h3>
+                    <button type="button" class="tr-modal-x" onclick="TRUI.closeModal('lt-pick-modal')">✕</button></div>
+                <div class="tr-modal-body"></div>
+                <div class="tr-modal-foot">
+                    <button type="button" class="tr-btn tr-btn-primary lt-pick-go" onclick="TRLetters.pickGo()">ออกหนังสือ</button>
+                    <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('lt-pick-modal')">ยกเลิก</button>
+                </div></div>`;
+            m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
+            m.addEventListener('change', updatePickCount);
+            document.body.appendChild(m);
+        }
+        const STATUS_TXT = { overdue: '🔴 เกินวาระ', dueSoon: '🟠 ใกล้วาระ', ok: '🟢 ยังไม่ถึงวาระ', unknown: '⚪ ไม่ทราบวาระ', inactive: '⚫ เลิกใช้งาน' };
+        const row = (x, checked) => `
+            <label class="lt-pick-row">
+                <input type="checkbox" value="${esc(x.id)}" ${checked ? 'checked' : ''}>
+                <span class="lt-pick-main"><span><strong>${esc(x.peaNo || '—')}</strong> · ${esc(x.kva ? x.kva + ' kVA' : '- kVA')}</span>
+                    <small>${esc(STATUS_TXT[x._due && x._due.status] || '')} · ล่าสุด ${esc(monthYear(x.lastMaintenance))}</small>
+                    <span class="lt-pick-sub">${esc(x.location && x.location !== x.name ? x.location : (x.name || ''))}${x.ca ? ' · CA ' + esc(x.ca) : ''}</span></span>
+            </label>`;
+        m.querySelector('.tr-modal-body').innerHTML = `
+            <p class="tr-muted">หม้อแปลงที่ติ๊กจะอยู่ในหนังสือฉบับเดียวกัน (ตารางละ 1 แถวต่อ 1 ลูก) — เอาติ๊กออกได้</p>
+            <div class="lt-pick-head">${esc(tr.name || tr.location || '')}${tr.ca ? ` — CA ${esc(tr.ca)}` : ''} · ${same.length} ลูก</div>
+            ${same.map(x => row(x, true)).join('')}
+            ${similar.length ? `<div class="lt-pick-head lt-pick-head2">ชื่อผู้ใช้ไฟเดียวกัน แต่คนละ CA (${similar.length} ลูก) — ติ๊กเพิ่มได้ถ้าต้องการรวมในฉบับเดียว</div>
+                ${similar.map(x => row(x, false)).join('')}` : ''}`;
+        document.querySelectorAll('.tr-modal.show').forEach(x => x.classList.remove('show'));
+        m.classList.add('show');
+        updatePickCount();
+    }
+    function pickedIds() {
+        return Array.from(document.querySelectorAll('#lt-pick-modal input[type=checkbox]:checked')).map(el => el.value);
+    }
+    function updatePickCount() {
+        const n = pickedIds().length;
+        const b = document.querySelector('#lt-pick-modal .lt-pick-go');
+        if (b) { b.textContent = n ? `📄 ออกหนังสือ 1 ฉบับ (${n} ลูก)` : 'เลือกอย่างน้อย 1 ลูก'; b.disabled = !n; }
+    }
+    async function pickGo() {
+        const ids = new Set(pickedIds());
+        if (!ids.size || !pickState) return;
+        const chosen = pickState.items.filter(x => ids.has(x.id));
+        TRUI.closeModal('lt-pick-modal');
+        await startNotice(settings => [buildNoticeLetter(chosen, settings, ids)], false);
     }
 
     // ออกทีละหลายราย: ทุกรายการที่แสดงอยู่ในหน้าทะเบียน (จัดกลุ่มตามผู้ใช้ไฟ)
@@ -394,7 +458,7 @@
                 </tr></thead>
                 <tbody>
                     ${rows.map((r, i) => `<tr>
-                        <td class="c">${t(i + 1)}</td><td>${t(r.unit)}</td>
+                        <td class="c">${t(i + 1)}</td><td class="lt-unit-cell" title="${esc(r.unit)}">${t(r.unit)}</td>
                         <td class="c">${t(r.pea || '-')}</td><td class="c">${t(r.kva || '-')}</td>
                         <td class="r">${r[key] ? t(money(withVat(r[key]))) : '<span class="lt-missing">ยังไม่ตั้งราคา</span>'}</td>
                     </tr>`).join('')}
@@ -419,7 +483,7 @@
                         <th style="width:17%">บำรุงรักษา<br>หม้อแปลงล่าสุด</th>
                     </tr></thead>
                     <tbody>${rows.map((r, i) => `<tr>
-                        <td class="c">${t(i + 1)}</td><td>${t(r.unit)}</td>
+                        <td class="c">${t(i + 1)}</td><td class="lt-unit-cell" title="${esc(r.unit)}">${t(r.unit)}</td>
                         <td class="c">${t(r.pea || '-')}</td><td class="c">${t(r.kva || '-')}</td>
                         <td class="c">${t(monthYear(r.last))}</td></tr>`).join('')}
                     </tbody>
@@ -640,6 +704,19 @@
             ? '<div class="lt-attach-note">📎 ตอนพิมพ์จะมี "บันทึกผลการบำรุงรักษาหม้อแปลง" (แบบฟอร์มเดิม) ต่อท้ายหนังสือ</div>' : '';
         box.innerHTML = html + att;
         fitPreview();
+        fitUnitCells(box);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitUnitCells(box));
+    }
+
+    // ตาราง: หม้อแปลง 1 ลูก = 1 บรรทัด — ชื่อที่ยาวเกินช่องจะย่อตัวอักษรทีละขั้น (เกินอีกจึงตัดด้วย …)
+    function fitUnitCells(box) {
+        box.querySelectorAll('.lt-unit-cell').forEach(td => {
+            td.classList.remove('lt-fit-1', 'lt-fit-2', 'lt-fit-3');
+            for (let k = 1; k <= 3 && td.scrollWidth > td.clientWidth + 1; k++) {
+                if (k > 1) td.classList.remove('lt-fit-' + (k - 1));
+                td.classList.add('lt-fit-' + k);
+            }
+        });
     }
 
     // ย่อหน้ากระดาษ A4 ให้พอดีจอ (เฉพาะบนจอ ไม่กระทบตอนพิมพ์)
@@ -789,6 +866,6 @@
 
     window.TRLetters = {
         openNotice, openNoticeBulk, openCompletion, printLetters, addCost, removeCost, resetTexts, close,
-        openPrices, savePrices, bahtText, tierFor, _td: td
+        openPrices, savePrices, pickGo, bahtText, tierFor, _td: td
     };
 })();

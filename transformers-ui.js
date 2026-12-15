@@ -21,6 +21,7 @@
     // สถานะการติดต่อผู้ใช้ไฟ (ค่าเดียวกับคอลัมน์ "สถานะอัพเดต" ใน Google Sheet)
     const CONTACT = [
         { v: 'รอการตอบรับ',                 cls: 'tr-ct-wait',   icon: '⏳' },
+        { v: 'บำรุงรักษาแล้วเสร็จ',          cls: 'tr-ct-done',   icon: '✅' },
         { v: 'ตอบรับแล้ว',                  cls: 'tr-ct-yes',    icon: '👍' },
         { v: 'ไม่ประสงค์ดำเนินการ',          cls: 'tr-ct-no',     icon: '🚫' },
         { v: 'บำรุงรักษาฟรี (อยู่ในประกัน)', cls: 'tr-ct-free',   icon: '🛡️' },
@@ -31,12 +32,14 @@
         const raw = String((t && t.customerStatus) || '').trim();
         if (!raw) return null;
         const norm = raw.replace(/\s+/g, '');
-        if (/รอ.*ตอบรับ/.test(norm)) return CONTACT[0];
-        if (/ไม่ประสงค์|ไม่ตอบรับ/.test(norm)) return CONTACT[2];
-        if (/ตอบรับ/.test(norm)) return CONTACT[1];
-        if (/ประกัน|ฟรี/.test(norm)) return CONTACT[3];
-        if (/ติดตั้งใหม่/.test(norm)) return CONTACT[4];
-        if (/ยกเลิก/.test(norm)) return CONTACT[5];
+        const by = v => CONTACT.find(c => c.v === v);
+        if (/รอ.*ตอบรับ/.test(norm)) return by('รอการตอบรับ');
+        if (/แล้วเสร็จ|บำรุงรักษาแล้ว/.test(norm)) return by('บำรุงรักษาแล้วเสร็จ');
+        if (/ไม่ประสงค์|ไม่ตอบรับ/.test(norm)) return by('ไม่ประสงค์ดำเนินการ');
+        if (/ตอบรับ/.test(norm)) return by('ตอบรับแล้ว');
+        if (/ประกัน|ฟรี/.test(norm)) return by('บำรุงรักษาฟรี (อยู่ในประกัน)');
+        if (/ติดตั้งใหม่/.test(norm)) return by('ติดตั้งใหม่');
+        if (/ยกเลิก/.test(norm)) return by('ยกเลิกการใช้งาน');
         return { v: raw, cls: 'tr-ct-other', icon: '' };
     }
     function contactBadge(t) {
@@ -315,6 +318,8 @@
 
     function renderRegistry() {
         const items = filtered();
+        state.caCount = new Map();
+        state.list.forEach(t => { if (t.ca && t.active !== false) state.caCount.set(t.ca, (state.caCount.get(t.ca) || 0) + 1); });
         const counts = C.summarize(state.list);
         const setCount = (f, n) => {
             const el = document.querySelector(`#registry-page .tr-chip[data-filter="${f}"] .tr-chip-n`);
@@ -353,7 +358,8 @@
                 ${t.needsReview ? '<span class="tr-badge tr-st-review" title="' + esc((t.reviewReasons || []).join(', ')) + '">⚠️ ตรวจสอบ</span>' : ''}
                 ${contactBadge(t)}
                 ${t.noticeSentAt && (!t.lastMaintenance || t.noticeSentAt > t.lastMaintenance) ? '<span class="tr-badge tr-st-sent">📨 แจ้ง ' + thDate(t.noticeSentAt) + '</span>' : ''}</td>
-            <td data-label="PEA / CA"><strong>${esc(t.peaNo || '—')}</strong><div class="tr-muted">${esc(t.ca)}</div></td>
+            <td data-label="PEA / CA"><strong>${esc(t.peaNo || '—')}</strong><div class="tr-muted">${esc(t.ca)}</div>
+                ${t.ca && state.caCount && state.caCount.get(t.ca) > 1 ? `<div class="tr-ca-multi" title="CA เดียวกันมีหม้อแปลงหลายลูก — แจ้งวาระรวมในหนังสือฉบับเดียวได้">🔗 CA นี้มี ${state.caCount.get(t.ca)} ลูก</div>` : ''}</td>
             <td data-label="ผู้ใช้ไฟ"><div class="tr-name">${esc(t.name || '-')}</div><div class="tr-muted">${esc(sub)}</div></td>
             <td data-label="kVA">${esc(t.kva || '-')}</td>
             <td data-label="บำรุงล่าสุด">${thDate(t.lastMaintenance)}</td>
@@ -637,7 +643,9 @@
             const doneDate = data['sign-date'] || C.todayISO();
             const updated = Object.assign({}, t, {
                 lastMaintenance: C.maxIso(t.lastMaintenance, doneDate),
-                lastRecordId: record.id
+                lastRecordId: record.id,
+                // บันทึกบำรุงรักษาแล้ว → สถานะการติดต่ออัปเดตเอง (รอบหน้าพอแจ้งวาระจะกลับเป็น "รอการตอบรับ")
+                customerStatus: 'บำรุงรักษาแล้วเสร็จ'
             });
             await saveTransformer(updated);
             toast(`อัปเดตวาระหม้อแปลง ${t.peaNo}: ครั้งถัดไป ${thDate(updated._due.nextDue)}`,

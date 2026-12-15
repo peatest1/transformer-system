@@ -2,7 +2,7 @@
 // cache "app shell" (ไฟล์หน้าตา/สคริปต์) เพื่อให้เปิดแอปได้เร็วและใช้งานต่อได้แม้เน็ตหลุดชั่วคราว
 // *ไม่* cache ข้อมูล Firestore — ข้อมูลจริงยังต้องออนไลน์เสมอเพื่อความถูกต้อง/sync ข้ามอุปกรณ์
 
-const CACHE_NAME = 'pea-maintenance-shell-v7';
+const CACHE_NAME = 'pea-maintenance-shell-v8';
 const APP_SHELL = [
   './',
   './index.html',
@@ -48,16 +48,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // เน็ตก่อน (ได้เวอร์ชันล่าสุดทันทีที่อัปเดตแอป) — ถ้าออฟไลน์ค่อยใช้ของที่เก็บไว้
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const fetchPromise = fetch(req).then((networkRes) => {
-        if (networkRes && networkRes.status === 200 && networkRes.type === 'basic') {
-          const resClone = networkRes.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
-        }
-        return networkRes;
-      }).catch(() => cached);
-      return cached || fetchPromise;
-    })
+    fetch(req).then((networkRes) => {
+      if (networkRes && networkRes.status === 200 && networkRes.type === 'basic') {
+        const resClone = networkRes.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
+      }
+      return networkRes;
+    }).catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });

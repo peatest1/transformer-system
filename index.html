@@ -688,6 +688,7 @@
                 <button type="button" class="tr-btn" onclick="TRUI.syncFromHistory()">🕘 ดึงจากประวัติ</button>
                 <button type="button" class="tr-btn" onclick="TRUI.exportExcel()">📤 Excel</button>
                 <button type="button" class="tr-btn" onclick="TRLetters.openNoticeBulk()" title="ออกหนังสือแจ้งวาระให้ทุกรายการที่แสดงอยู่">📄 หนังสือแจ้งวาระ</button>
+                <button type="button" class="tr-btn" onclick="TRLetters.openPrices()" title="ราคาค่าบำรุงรักษาและ Service Package ตามขนาดหม้อแปลง">⚙️ ราคาแพ็กเกจ</button>
             </div>
         </header>
         <div class="tr-page-body">
@@ -698,6 +699,7 @@
                     <option value="customer">ผู้ใช้ไฟ (ลูกค้า)</option>
                     <option value="highway">แขวงทางหลวง</option>
                 </select>
+                <select id="tr-reg-contact" aria-label="สถานะการติดต่อ"></select>
             </div>
             <div class="tr-chips">
                 <button type="button" class="tr-chip" data-filter="all">ทั้งหมด <span class="tr-chip-n"></span></button>

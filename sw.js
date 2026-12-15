@@ -2,7 +2,7 @@
 // cache "app shell" (ไฟล์หน้าตา/สคริปต์) เพื่อให้เปิดแอปได้เร็วและใช้งานต่อได้แม้เน็ตหลุดชั่วคราว
 // *ไม่* cache ข้อมูล Firestore — ข้อมูลจริงยังต้องออนไลน์เสมอเพื่อความถูกต้อง/sync ข้ามอุปกรณ์
 
-const CACHE_NAME = 'pea-maintenance-shell-v6';
+const CACHE_NAME = 'pea-maintenance-shell-v7';
 const APP_SHELL = [
   './',
   './index.html',
@@ -16,6 +16,8 @@ const APP_SHELL = [
   './letters.js',
   './letters.css',
   './pea-logo.png',
+  './fonts/THSarabunPSK-Regular.woff2',
+  './fonts/THSarabunPSK-Bold.woff2',
   './firebase-config.js',
   './manifest.json',
   './icon-192.png'

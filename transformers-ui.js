@@ -18,12 +18,39 @@
         inactive: { label: 'เลิกใช้งาน',    icon: '⚫', cls: 'tr-st-inactive' }
     };
 
+    // สถานะการติดต่อผู้ใช้ไฟ (ค่าเดียวกับคอลัมน์ "สถานะอัพเดต" ใน Google Sheet)
+    const CONTACT = [
+        { v: 'รอการตอบรับ',                 cls: 'tr-ct-wait',   icon: '⏳' },
+        { v: 'ตอบรับแล้ว',                  cls: 'tr-ct-yes',    icon: '👍' },
+        { v: 'ไม่ประสงค์ดำเนินการ',          cls: 'tr-ct-no',     icon: '🚫' },
+        { v: 'บำรุงรักษาฟรี (อยู่ในประกัน)', cls: 'tr-ct-free',   icon: '🛡️' },
+        { v: 'ติดตั้งใหม่',                  cls: 'tr-ct-new',    icon: '🆕' },
+        { v: 'ยกเลิกการใช้งาน',              cls: 'tr-ct-cancel', icon: '⛔' }
+    ];
+    function contactOf(t) {
+        const raw = String((t && t.customerStatus) || '').trim();
+        if (!raw) return null;
+        const norm = raw.replace(/\s+/g, '');
+        if (/รอ.*ตอบรับ/.test(norm)) return CONTACT[0];
+        if (/ไม่ประสงค์|ไม่ตอบรับ/.test(norm)) return CONTACT[2];
+        if (/ตอบรับ/.test(norm)) return CONTACT[1];
+        if (/ประกัน|ฟรี/.test(norm)) return CONTACT[3];
+        if (/ติดตั้งใหม่/.test(norm)) return CONTACT[4];
+        if (/ยกเลิก/.test(norm)) return CONTACT[5];
+        return { v: raw, cls: 'tr-ct-other', icon: '' };
+    }
+    function contactBadge(t) {
+        const c = contactOf(t);
+        return c ? `<span class="tr-badge ${c.cls}">${c.icon} ${esc(c.v)}</span>` : '';
+    }
+
     const state = {
         list: [],            // หม้อแปลงทั้งหมด (พร้อม _due)
         loaded: false,
         loading: null,
         filter: 'all',       // all | overdue | dueSoon | ok | unknown | inactive | doneThisMonth | review
         group: 'all',
+        contact: 'all',      // all | none | ค่าใน CONTACT
         query: '',
         pendingImport: null,
         currentId: null      // หม้อแปลงที่กำลังกรอกฟอร์มบำรุงรักษา
@@ -96,7 +123,11 @@
             if (typeof db === 'undefined' || !db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
             await authReady();
             const snap = await db.collection(COLLECTION).get();
-            const all = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+            let all = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+            // เอกสารตั้งค่าที่ใช้ร่วมกันทั้งสำนักงาน (ราคา/ข้อความหนังสือ) เก็บใน collection เดียวกัน
+            state.config = {};
+            all.filter(t => t.kind === 'config').forEach(t => { state.config[t.id] = t; });
+            all = all.filter(t => t.kind !== 'config');
             // หม้อแปลงที่ลบแล้วเก็บไว้เป็นเครื่องหมาย (deleted) เพื่อไม่ให้นำเข้าจากชีตซ้ำ
             state.deletedIds = new Set(all.filter(t => t.deleted).map(t => t.id));
             state.list = all.filter(t => !t.deleted).map(withDue);
@@ -105,6 +136,17 @@
         })();
         try { return await state.loading; } finally { state.loading = null; }
     }
+    async function getConfig(id) {
+        try { await loadTransformers(); } catch (e) { /* ออฟไลน์ */ }
+        return (state.config && state.config[id]) || null;
+    }
+    async function setConfig(id, data) {
+        const doc = Object.assign({}, data, { kind: 'config', updatedAt: Date.now() });
+        await db.collection(COLLECTION).doc(id).set(doc);
+        state.config = state.config || {};
+        state.config[id] = Object.assign({ id }, doc);
+    }
+
     function findById(id) { return state.list.find(t => t.id === id); }
 
     async function saveTransformer(t) {
@@ -213,7 +255,11 @@
     // =================================================================
     // 📋 หน้าทะเบียนหม้อแปลง
     // =================================================================
+    let currentPage = 'home-page', prevPage = 'home-page';
     function showPage(which) {
+        // ปิดหน้าต่าง (modal) ที่ค้างอยู่ทุกครั้งที่เปลี่ยนหน้า
+        document.querySelectorAll('.tr-modal.show').forEach(m => m.classList.remove('show'));
+        if (which !== currentPage) { prevPage = currentPage; currentPage = which; }
         ['home-page', 'form-page', 'registry-page', 'letter-page'].forEach(id => {
             const el = $(id);
             if (el) el.style.display = id === which ? 'block' : 'none';
@@ -239,6 +285,7 @@
             b.classList.toggle('active', b.dataset.filter === state.filter);
         });
         const g = $('tr-reg-group'); if (g) g.value = state.group;
+        const ct = $('tr-reg-contact'); if (ct) ct.value = state.contact;
         const q = $('tr-reg-search'); if (q && q.value !== state.query) q.value = state.query;
     }
 
@@ -246,6 +293,10 @@
         const q = state.query.trim().toLowerCase();
         return state.list.filter(t => {
             if (state.group !== 'all' && t.group !== state.group) return false;
+            if (state.contact !== 'all') {
+                const c = contactOf(t);
+                if (state.contact === 'none' ? !!c : (!c || c.v !== state.contact)) return false;
+            }
             const st = t._due.status;
             switch (state.filter) {
                 case 'all': if (st === 'inactive') return false; break;
@@ -254,7 +305,7 @@
                 default: if (st !== state.filter) return false;
             }
             if (!q) return true;
-            return [t.peaNo, t.ca, t.name, t.location, t.meterNo, t.phone, t.businessType, t.subGroup]
+            return [t.peaNo, t.ca, t.name, t.location, t.meterNo, t.phone, t.businessType, t.subGroup, t.customerStatus]
                 .some(v => v && String(v).toLowerCase().includes(q));
         }).sort((a, b) => {
             const ka = a._due.nextDue || '9999', kb = b._due.nextDue || '9999';
@@ -300,7 +351,8 @@
         return `<tr>
             <td data-label="สถานะ"><span class="tr-badge ${st.cls}">${st.icon} ${st.label}</span>
                 ${t.needsReview ? '<span class="tr-badge tr-st-review" title="' + esc((t.reviewReasons || []).join(', ')) + '">⚠️ ตรวจสอบ</span>' : ''}
-                ${t.noticeSentAt && (!t.lastMaintenance || t.noticeSentAt > t.lastMaintenance) ? '<span class="tr-badge tr-st-sent">📨 แจ้งแล้ว ' + thDate(t.noticeSentAt) + '</span>' : ''}</td>
+                ${contactBadge(t)}
+                ${t.noticeSentAt && (!t.lastMaintenance || t.noticeSentAt > t.lastMaintenance) ? '<span class="tr-badge tr-st-sent">📨 แจ้ง ' + thDate(t.noticeSentAt) + '</span>' : ''}</td>
             <td data-label="PEA / CA"><strong>${esc(t.peaNo || '—')}</strong><div class="tr-muted">${esc(t.ca)}</div></td>
             <td data-label="ผู้ใช้ไฟ"><div class="tr-name">${esc(t.name || '-')}</div><div class="tr-muted">${esc(sub)}</div></td>
             <td data-label="kVA">${esc(t.kva || '-')}</td>
@@ -322,8 +374,15 @@
         ['location', 'สถานที่ติดตั้ง'], ['branch', 'กฟฟ.'], ['kva', 'ขนาด (kVA)', 'number'],
         ['businessType', 'ประเภทกิจการ'], ['trType', 'ชนิดหม้อแปลง'], ['meterNo', 'PEA METER'],
         ['installYear', 'ปีที่ติดตั้ง (พ.ศ.)', 'beYear'], ['installDate', 'วันที่ติดตั้ง', 'date'],
-        ['lastMaintenance', 'บำรุงรักษาล่าสุด', 'date'], ['customerStatus', 'สถานะการติดต่อ'], ['notes', 'หมายเหตุ']
+        ['lastMaintenance', 'บำรุงรักษาล่าสุด', 'date'], ['customerStatus', 'สถานะการติดต่อ', 'contact'], ['notes', 'หมายเหตุ']
     ];
+
+    function contactOptions(cur) {
+        const c = contactOf({ customerStatus: cur });
+        const opts = [['', '— ยังไม่ได้แจ้ง —']].concat(CONTACT.map(x => [x.v, `${x.icon} ${x.v}`]));
+        if (c && !CONTACT.includes(c)) opts.push([c.v, c.v]);
+        return opts.map(([v, l]) => `<option value="${esc(v)}" ${(c ? c.v : '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    }
 
     async function openDetail(id) {
         await loadTransformers();
@@ -339,6 +398,8 @@
                 <span class="tr-badge ${STATUS[d.status].cls}">${STATUS[d.status].icon} ${STATUS[d.status].label}</span>
                 <span>วาระถัดไป: <strong>${thDate(d.nextDue)}</strong> ${esc(dueText(d))}</span>
                 <span class="tr-muted">(คิดจาก${esc(d.basis)})</span>
+                ${contactBadge(t)}
+                ${t.noticeSentAt ? `<span class="tr-muted">📨 แจ้งวาระล่าสุด ${thDate(t.noticeSentAt)}${t.noticeNo ? ' (' + esc(t.noticeNo) + ')' : ''}</span>` : ''}
             </div>`}
             ${t.needsReview ? `<div class="tr-warn">⚠️ ข้อมูลจากชีตต้องตรวจสอบ: ${esc((t.reviewReasons || []).join(', '))}</div>` : ''}
             <form id="tr-edit-form" class="tr-edit-grid">
@@ -346,7 +407,10 @@
                     <select name="group">${Object.keys(C.GROUPS).map(g =>
                         `<option value="${g}" ${t.group === g ? 'selected' : ''}>${C.GROUPS[g]}</option>`).join('')}</select>
                 </label>
-                ${EDIT_FIELDS.map(([k, label, type]) => `
+                ${EDIT_FIELDS.map(([k, label, type]) => type === 'contact' ? `
+                    <label>${label}
+                        <select name="${k}">${contactOptions(t[k])}</select>
+                    </label>` : `
                     <label class="${k === 'name' || k === 'location' || k === 'notes' ? 'span-2' : ''}">${label}
                         <input name="${k}" type="${type === 'beYear' ? 'number' : (type || 'text')}" value="${esc(
                             t[k] === null || t[k] === undefined || t[k] === '' ? '' : (type === 'beYear' ? Number(t[k]) + 543 : t[k]))}">
@@ -839,6 +903,12 @@
     function bind() {
         const q = $('tr-reg-search');
         if (q) q.addEventListener('input', () => { state.query = q.value; renderRegistry(); });
+        const cts = $('tr-reg-contact');
+        if (cts) {
+            cts.innerHTML = '<option value="all">ทุกสถานะการติดต่อ</option><option value="none">ยังไม่ได้แจ้ง</option>' +
+                CONTACT.map(x => `<option value="${esc(x.v)}">${x.icon} ${esc(x.v)}</option>`).join('');
+            cts.addEventListener('change', () => { state.contact = cts.value; renderRegistry(); });
+        }
         const g = $('tr-reg-group');
         if (g) g.addEventListener('change', () => { state.group = g.value; renderRegistry(); });
         document.querySelectorAll('#registry-page .tr-chip').forEach(b => {
@@ -861,6 +931,11 @@
         addNew: () => openDetail(''), remove: removeTransformer,
         // ใช้โดย letters.js
         load: loadTransformers, find: findById, data: () => state.list, save: saveTransformer, visible: filtered,
+        getConfig, setConfig, contactOf, toast,
+        back: () => {
+            if (prevPage === 'registry-page') openRegistry();
+            else if (typeof window.showHomePage === 'function') window.showHomePage(); else showPage('home-page');
+        },
         backHome: () => { if (typeof window.showHomePage === 'function') window.showHomePage(); else showPage('home-page'); }
     };
     window.trOnMaintenanceSaved = onMaintenanceSaved;

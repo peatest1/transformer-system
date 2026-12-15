@@ -267,3 +267,39 @@ body::before {
 .hs-topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; }
 .tr-page-head { top: env(safe-area-inset-top, 0px); }
 @media print { .hs-topbar, .tr-page-head { position: static; } }
+
+/* ---------- สถานะการติดต่อผู้ใช้ไฟ ---------- */
+.tr-ct-wait   { background: #FFF4DC; color: #8A5A00; }
+.tr-ct-yes    { background: #E3F4E8; color: #1E6B3A; }
+.tr-ct-no     { background: #FBE7E6; color: #9B2C24; }
+.tr-ct-free   { background: #E6F0FA; color: #2A5B8C; }
+.tr-ct-new    { background: #EFE8F7; color: #5B3B80; }
+.tr-ct-cancel, .tr-ct-other { background: #EEEDF0; color: #5D5866; }
+
+/* แถบค้นหา: มือถือ ช่องค้นหาเต็มบรรทัด ตัวเลือก 2 อันแบ่งครึ่ง */
+.tr-toolbar { flex-wrap: wrap; }
+@media (max-width: 640px) {
+    .tr-toolbar input { flex: 1 1 100%; }
+    .tr-toolbar select { flex: 1 1 calc(50% - 0.25rem); max-width: none; }
+}
+
+/* ---------- แก้ช่องวันที่บน iPhone ล้นกรอบ + ปุ่มท้ายหน้าต่างบนมือถือ ---------- */
+.tr-edit-grid label, .lt-f { min-width: 0; }
+.tr-edit-grid input, .tr-edit-grid select, .lt-f input, .lt-f select, .lt-f textarea {
+    width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+}
+input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 2.6rem; text-align: left; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+@media (max-width: 560px) {
+    .tr-modal-foot { display: grid; grid-template-columns: 1fr 1fr; }
+    .tr-modal-foot .tr-btn { width: 100%; justify-content: center; }
+    .tr-modal-foot .tr-btn-primary { grid-column: 1 / -1; }
+    .tr-modal-foot .tr-btn-ghost:last-child:nth-child(even) { grid-column: auto; }
+}
+/* ปุ่มหัวหน้าทะเบียนบนมือถือ: 3 คอลัมน์ ไม่กินที่ */
+@media (max-width: 640px) {
+    #registry-page .tr-page-actions { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; gap: 0.35rem; }
+    #registry-page .tr-page-actions .tr-btn { justify-content: center; padding: 0.45rem 0.3rem; font-size: 0.8rem; white-space: nowrap; }
+}
+.tr-edit-grid input[type="checkbox"], .lt-f input[type="checkbox"], .lt-f input[type="radio"] { width: auto; min-width: 0; flex: 0 0 auto; }
+.tr-edit-grid .tr-check { justify-content: flex-start; }

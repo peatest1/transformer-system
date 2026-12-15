@@ -26,6 +26,12 @@
 .lt-cost-row { grid-template-columns: 1fr 110px auto; align-items: center; }
 @media (max-width: 560px) { .lt-grid { grid-template-columns: 1fr; } }
 
+/* ฟอนต์หนังสือราชการ TH SarabunPSK 16 (ไฟล์ใน fonts/ — ฟอนต์แห่งชาติ SIPA ใช้และแจกจ่ายได้ฟรี) */
+@font-face { font-family: 'TH SarabunPSK Web'; font-weight: 400; font-display: swap;
+    src: local('TH SarabunPSK'), local('THSarabunPSK'), url('fonts/THSarabunPSK-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'TH SarabunPSK Web'; font-weight: 700; font-display: swap;
+    src: local('TH SarabunPSK Bold'), local('THSarabunPSK-Bold'), url('fonts/THSarabunPSK-Bold.woff2') format('woff2'); }
+
 /* ---------- แผ่นหนังสือ A4 (794 x 1123 px ที่ 96dpi) ---------- */
 .lt-preview { --lt-scale: 1; display: flex; flex-direction: column; align-items: center; gap: 1rem; overflow: hidden; }
 .lt-sheet {
@@ -88,10 +94,52 @@
     .lt-logo { margin-left: -10px; width: 108px; }
     .lt-logo-space { border: 0 !important; margin-left: -10px; width: 108px; height: 100px; }
     .lt-logo-space span, .lt-attach-note { display: none !important; }
-    #print-container:not(:empty) { break-before: page; page-break-before: always; }
+    #print-container.lt-after { break-before: page; page-break-before: always; }
     /* กระชับให้ลงหน้าเดียว (พื้นที่พิมพ์ ~1060px) */
-    .lt-sheet { font-size: 12pt !important; line-height: 1.45 !important; }
+    .lt-sheet { font-size: 16pt !important; line-height: 1.12 !important; }
     .lt-sign { margin-top: 24px; }
     .lt-sign-space { height: 52px; }
     .lt-footer { margin-top: 30px; }
 }
+
+/* ---------- TH SarabunPSK 16pt (ทับค่าด้านบน) ---------- */
+.lt-sheet { font-family: 'TH SarabunPSK Web', 'Sarabun', sans-serif; font-size: 16pt; line-height: 1.12; }
+.lt-office { font-size: 16pt; line-height: 1.12; }
+.lt-table { font-size: 15pt; line-height: 1.05; }
+.lt-table th { font-weight: 700; }
+.lt-table th, .lt-table td { padding: 2px 6px; }
+.lt-remark { font-size: 15pt; }
+.lt-footer { font-size: 15pt; line-height: 1.1; }
+.lt-p { margin: 5px 0; }
+.lt-meta th, .lt-meta td { padding: 1px 14px 1px 0; }
+.lt-sec { margin: 8px 0 2px; }
+.lt-remark-row td { border-top: 1px solid #000; }
+.lt-missing { color: #C0392B; font-size: 12pt; }
+@media print { .lt-missing { color: #000; } }
+
+/* ---------- เลือกรูปแบบหนังสือ ---------- */
+.lt-styles { display: grid; gap: 0.4rem; margin-top: 0.3rem; }
+.lt-style { display: grid; grid-template-columns: auto 1fr; column-gap: 0.5rem; align-items: start; padding: 0.55rem 0.7rem;
+    border: 1.5px solid var(--border-color); border-radius: 10px; cursor: pointer; background: #fff; color: var(--text-main); }
+.lt-style input { grid-row: span 2; margin-top: 0.25rem; }
+.lt-style strong { font-size: 0.92rem; }
+.lt-style span { font-size: 0.78rem; color: var(--text-muted); }
+.lt-style.on { border-color: var(--primary-color); background: #F6F0FA; }
+.lt-sub-opts { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.5rem 0 0 0.3rem; }
+.lt-price-link { margin-top: 0.5rem; align-self: flex-start; }
+.lt-row-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.lt-row-prices label { display: flex; flex-direction: column; font-size: 0.75rem; color: var(--text-muted); gap: 0.15rem; }
+.lt-row-prices input { width: 100%; box-sizing: border-box; }
+
+/* ---------- ตั้งค่าราคาแพ็กเกจ ---------- */
+.lt-tiers { display: grid; gap: 0.7rem; }
+.lt-tier { border: 1px solid var(--border-color); border-radius: 12px; padding: 0.7rem; background: #FCFAF7; }
+.lt-tier-head { display: grid; grid-template-columns: 80px 1fr; gap: 0.4rem; margin-bottom: 0.5rem; }
+.lt-tier input { font-family: inherit; font-size: 0.9rem; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.4rem 0.55rem; width: 100%; box-sizing: border-box; min-width: 0; }
+.lt-tier-code { font-weight: 700; color: var(--primary-color); }
+.lt-tier-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+.lt-tier-grid label { display: flex; flex-direction: column; font-size: 0.75rem; color: var(--text-muted); gap: 0.15rem; min-width: 0; }
+@media (max-width: 560px) { .lt-tier-grid { grid-template-columns: 1fr 1fr; } }
+/* ไม่ให้ส่วนลงนามขาดครึ่งระหว่างหน้า */
+.lt-sign { break-inside: avoid; page-break-inside: avoid; }
+.lt-table thead { display: table-header-group; }

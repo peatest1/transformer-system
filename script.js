@@ -30,6 +30,7 @@ function showHomePage() {
     if (h) h.style.display = 'block';
     if (f) f.style.display = 'none';
     if (r) r.style.display = 'none';
+    ['settings-page', 'letter-page'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
     window.scrollTo(0, 0);
     
     // โหลด stats เมื่อไปหน้า HOME

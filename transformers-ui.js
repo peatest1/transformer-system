@@ -272,7 +272,7 @@
         // ปิดหน้าต่าง (modal) ที่ค้างอยู่ทุกครั้งที่เปลี่ยนหน้า
         document.querySelectorAll('.tr-modal.show').forEach(m => m.classList.remove('show'));
         if (which !== currentPage) { prevPage = currentPage; currentPage = which; }
-        ['home-page', 'form-page', 'registry-page', 'letter-page'].forEach(id => {
+        ['home-page', 'form-page', 'registry-page', 'letter-page', 'settings-page'].forEach(id => {
             const el = $(id);
             if (el) el.style.display = id === which ? 'block' : 'none';
         });
@@ -436,7 +436,6 @@
                 ${t.needsReview ? '<label class="tr-check span-2"><input type="checkbox" name="reviewed"> ตรวจสอบข้อมูลแล้ว (เอาเครื่องหมาย "ต้องตรวจสอบ" ออก)</label>' : ''}
             </form>
             ${t.relatedCAs && t.relatedCAs.length ? `<div class="tr-muted">CA ที่ใช้หม้อแปลงร่วม: ${t.relatedCAs.map(r => esc(r.ca + ' ' + r.name)).join(', ')}</div>` : ''}
-            ${t.source ? `<div class="tr-muted">ที่มา: ${esc(t.source)}</div>` : ''}
             ${t.specs && Object.keys(SPEC_LABELS).some(k => t.specs[k]) ? `<div class="tr-muted tr-specs">ข้อมูลจากการบันทึกล่าสุด: ${
                 Object.keys(SPEC_LABELS).filter(k => t.specs[k]).map(k => esc(SPEC_LABELS[k] + ' ' + t.specs[k])).join(' · ')}</div>` : ''}
             <div id="tr-detail-history" class="tr-detail-history"></div>`;
@@ -960,8 +959,55 @@
         lastTouchEnd = now;
     }, { passive: false });
 
+    // ---------- แถบเมนูล่าง (มือถือ) ใช้ร่วมกันหน้าทะเบียน / ตั้งค่า ----------
+    const NAV_IC = {
+        home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/>',
+        registry: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+        history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'
+    };
+    function renderNavSlots() {
+        const item = (key, label, onclick, active) => `<button type="button" class="hs-bn-item ${active === key ? 'active' : ''}" onclick="${onclick}">
+            <span class="hs-bn-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${NAV_IC[key]}</svg></span><span>${label}</span></button>`;
+        document.querySelectorAll('.tr-nav-slot').forEach(slot => {
+            const a = slot.dataset.active;
+            slot.innerHTML = `<nav class="hs-bottomnav">
+                ${item('home', 'หน้าแรก', 'TRUI.backHome()', a)}
+                ${item('registry', 'ทะเบียน', "TRUI.openRegistry('all')", a)}
+                <div class="hs-bn-spacer"></div>
+                ${item('history', 'ประวัติ', 'showHistory()', a)}
+                ${item('settings', 'ตั้งค่า', 'TRUI.openSettings()', a)}
+            </nav>
+            <button type="button" class="hs-fab" onclick="newRecordClick()" title="บันทึกข้อมูลใหม่" aria-label="บันทึกข้อมูลใหม่">＋</button>`;
+        });
+    }
+
+    function openSettings() {
+        showPage('settings-page');
+        const u = JSON.parse(localStorage.getItem('pea_current_user') || '{}');
+        if (typeof displayAvatar === 'function') { try { displayAvatar(u.avatar, u.name); } catch (e) { /* ignore */ } }
+    }
+
+    // แก้ชื่อผู้ใช้ (เหมือนปุ่มแก้ไขตำแหน่งของแอปเดิม: เก็บในเครื่อง + Firestore users)
+    async function editName() {
+        const u = JSON.parse(localStorage.getItem('pea_current_user') || '{}');
+        const v = prompt('กรอกชื่อ-นามสกุล:', u.name || '');
+        if (v === null) return;
+        const name = v.trim();
+        if (!name) { alert('กรุณากรอกชื่อ'); return; }
+        u.name = name;
+        localStorage.setItem('pea_current_user', JSON.stringify(u));
+        if (typeof db !== 'undefined' && db && u.uid) {
+            try { await db.collection('users').doc(u.uid).set({ name, position: u.position || '' }, { merge: true }); }
+            catch (e) { console.error('บันทึกชื่อขึ้น Firestore ไม่สำเร็จ:', e); }
+        }
+        if (typeof renderLoggedInUI === 'function') renderLoggedInUI(u);
+        toast('บันทึกชื่อแล้ว');
+    }
+
     // ---------- ผูกเหตุการณ์ ----------
     function bind() {
+        renderNavSlots();
         const q = $('tr-reg-search');
         if (q) q.addEventListener('input', () => { state.query = q.value; renderRegistry(); });
         const cts = $('tr-reg-contact');
@@ -1003,6 +1049,7 @@
             if (prevPage === 'registry-page') openRegistry();
             else if (typeof window.showHomePage === 'function') window.showHomePage(); else showPage('home-page');
         },
+        openSettings, editName,
         backHome: () => { if (typeof window.showHomePage === 'function') window.showHomePage(); else showPage('home-page'); }
     };
     window.trOnMaintenanceSaved = onMaintenanceSaved;

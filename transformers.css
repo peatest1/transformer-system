@@ -256,9 +256,7 @@
 body { padding-top: env(safe-area-inset-top, 0px); }
 body::before {
     content: ''; position: fixed; top: 0; left: 0; right: 0; z-index: 2000;
-    /* อย่างน้อย 3px: Safari บน iOS 26 ดูสีจากแถบที่ "ติดขอบบนจอ" ไประบายแถบสถานะแทนหมอก
-       (กรณีที่ระบบรายงาน safe-area = 0 แผ่นนี้ก็ยังมีอยู่ให้ Safari ใช้สี) */
-    height: max(env(safe-area-inset-top, 0px), 3px); background: #3D2352; pointer-events: none;
+    height: env(safe-area-inset-top, 0px); background: #3D2352; pointer-events: none;
 }
 @media print {
     body { padding-top: 0 !important; }
@@ -360,5 +358,29 @@ html { touch-action: pan-x pan-y; }
 input[type="time"] { -webkit-appearance: none; appearance: none; width: 100%; max-width: 100%; min-width: 0;
     box-sizing: border-box; display: block; min-height: 2.9rem; }
 
-#registry-page .tr-page-actions .tr-btn:last-child { grid-column: auto; }
-@media (max-width: 760px) { #registry-page .tr-page-actions .tr-btn:last-child { grid-column: 1 / -1; } }
+
+/* ===== หน้าตั้งค่า ===== */
+.st-body { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
+.st-card { background: #fff; border-radius: 14px; box-shadow: var(--shadow-sm); padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.st-card h3 { margin: 0 0 0.25rem; font-size: 1rem; color: var(--primary-color); }
+.st-item { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; width: 100%; text-align: left;
+    background: #FBF8F3; border: 1px solid var(--border-color); border-radius: 10px; padding: 0.7rem 0.85rem;
+    font: inherit; color: inherit; cursor: pointer; }
+.st-item:hover { border-color: var(--primary-color); }
+.st-item strong { font-size: 0.95rem; color: #241B2E; }
+.st-item span { font-size: 0.8rem; color: var(--text-muted); }
+#settings-page .hs-settings { margin: 0; }
+.st-logout { align-self: stretch; justify-content: center; color: #9B2C24; border-color: #E9C9C5; background: #fff; }
+
+/* ปุ่มที่มีเฉพาะจอ PC (บนมือถือใช้แถบเมนูล่าง) */
+@media (max-width: 899px) { .tr-desktop-only { display: none !important; } }
+/* หน้าทะเบียน/ตั้งค่าบนมือถือ: เผื่อที่ให้แถบเมนูล่าง */
+@media (max-width: 899px) {
+    #registry-page .tr-page-body, #settings-page .tr-page-body { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 760px) {
+    #registry-page .tr-page-actions { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ไม่ให้ลากเกินขอบ (เด้งเห็นพื้นหลังด้านบน/ล่าง) */
+html, body { overscroll-behavior: none; }

@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>ระบบบำรุงรักษาหม้อแปลง - สมัครสมาชิก</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,7 +27,8 @@
         /* สีพื้นหลังระดับหน้า = สีที่ Safari (iOS 26) ใช้ระบายแถบเวลา/แบตเตอรี่ด้านบน */
         html { background-color: #3D2352; }
         body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 9999; pointer-events: none;
-            height: max(env(safe-area-inset-top, 0px), 3px); background: #3D2352; }
+            height: env(safe-area-inset-top, 0px); background: #3D2352; }
+        html, body { overscroll-behavior: none; touch-action: pan-x pan-y; }
 
         body {
             font-family: 'Sarabun', 'Arial', sans-serif;
@@ -422,7 +423,7 @@
 
                 <div style="margin: 2rem 0;">
                     <div style="background: rgba(255, 255, 255, 0.15); padding: 1.2rem; border-radius: 12px; margin-bottom: 1rem;">
-                        <p style="font-size: 0.95rem; line-height: 1.6;">✨ สร้างบัญชีใหม่เพื่อเข้าใช้งานระบบบำรุงรักษาหม้อแปลง</p>
+                        <p style="font-size: 0.95rem; line-height: 1.6;">สร้างบัญชีใหม่เพื่อเข้าใช้งานระบบบำรุงรักษาหม้อแปลง</p>
                     </div>
                     <div style="background: rgba(255, 255, 255, 0.15); padding: 1.2rem; border-radius: 12px; margin-bottom: 1rem;">
                         <p style="font-size: 0.95rem; line-height: 1.6;">ยืนยันอีเมลผ่าน OTP เพื่อความปลอดภัย</p>
@@ -769,5 +770,14 @@
             }
         });
     </script>
+<script>
+    // กันบีบนิ้วซูม / แตะสองครั้งซูม (Safari iOS ไม่สน user-scalable=no)
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+    document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    (function () { let last = 0; document.addEventListener('touchend', e => {
+        const now = Date.now();
+        if (now - last < 300 && !(e.target.closest && e.target.closest('input,textarea,select'))) e.preventDefault();
+        last = now; }, { passive: false }); })();
+</script>
 </body>
 </html>

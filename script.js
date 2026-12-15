@@ -1427,7 +1427,7 @@ async function loadHistoryRecord(id, options = {}) {
                     <div class="p-logo-right"></div>
                 </div>
 
-                <table style="width:100%; border-collapse:collapse; margin-bottom:6px; font-size:10pt;">
+                <table style="width:100%; border-collapse:collapse; margin-bottom:6px; font-size:14pt;">
                     <tr>
                         <td style="width:50%; padding:2px 0;">ผู้ใช้ไฟ <span class="p-dotted" style="min-width:120px;">${v('cost-owner')}</span></td>
                         <td style="width:50%; padding:2px 0; text-align:right;">หมายเลขผู้ใช้ไฟ <span class="p-dotted" style="min-width:80px;">${v('cost-owner-no')}</span></td>
@@ -1501,7 +1501,7 @@ async function loadHistoryRecord(id, options = {}) {
                     </tbody>
                 </table>
 
-                <div style="display:flex; justify-content:space-between; margin-top:25px; font-size:10pt;">
+                <div style="display:flex; justify-content:space-between; margin-top:25px; font-size:14pt;">
                     <div class="print-signature-box" style="text-align:center; width:48%; min-width:140px;">
                         <div style="margin-bottom:5px;">ลงชื่อ <span class="p-dotted" style="min-width:110px;"></span> ผู้คิดค่าบริการ</div>
                         <div>(${v('cost-accountant') || '....................................'})</div>

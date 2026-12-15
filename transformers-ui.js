@@ -42,9 +42,18 @@
         if (/ยกเลิก/.test(norm)) return by('ยกเลิกการใช้งาน');
         return { v: raw, cls: 'tr-ct-other' };
     }
+    // อยู่ในประกัน: เก็บแยกจากสถานะการติดต่อ — บำรุงรักษาเสร็จแล้วก็ยังขึ้นว่าอยู่ในประกัน
+    const FREE = 'บำรุงรักษาฟรี (อยู่ในประกัน)';
+    function isWarranty(t) {
+        if (!t) return false;
+        if (t.warranty === true) return true;
+        const c = contactOf(t);
+        return t.warranty !== false && !!c && c.v === FREE;
+    }
     function contactBadge(t) {
         const c = contactOf(t);
-        return c ? `<span class="tr-badge ${c.cls}">${esc(c.v)}</span>` : '';
+        return (c ? `<span class="tr-badge ${c.cls}">${esc(c.v)}</span>` : '') +
+            (isWarranty(t) && !(c && c.v === FREE) ? '<span class="tr-badge tr-ct-free">อยู่ในประกัน</span>' : '');
     }
 
     const state = {
@@ -298,7 +307,8 @@
             if (state.group !== 'all' && t.group !== state.group) return false;
             if (state.contact !== 'all') {
                 const c = contactOf(t);
-                if (state.contact === 'none' ? !!c : (!c || c.v !== state.contact)) return false;
+                if (state.contact === FREE) { if (!isWarranty(t)) return false; }
+                else if (state.contact === 'none' ? !!c : (!c || c.v !== state.contact)) return false;
             }
             const st = t._due.status;
             switch (state.filter) {
@@ -421,6 +431,7 @@
                         <input name="${k}" type="${type === 'beYear' ? 'number' : (type || 'text')}" value="${esc(
                             t[k] === null || t[k] === undefined || t[k] === '' ? '' : (type === 'beYear' ? Number(t[k]) + 543 : t[k]))}">
                     </label>`).join('')}
+                <label class="tr-check span-2"><input type="checkbox" name="warranty" ${isWarranty(t) ? 'checked' : ''}> อยู่ในประกัน (บำรุงรักษาฟรี) — คงไว้แม้สถานะเป็น "บำรุงรักษาแล้วเสร็จ"</label>
                 <label class="tr-check span-2"><input type="checkbox" name="active" ${t.active !== false ? 'checked' : ''}> ใช้งานอยู่ (นำไปคิดวาระ)</label>
                 ${t.needsReview ? '<label class="tr-check span-2"><input type="checkbox" name="reviewed"> ตรวจสอบข้อมูลแล้ว (เอาเครื่องหมาย "ต้องตรวจสอบ" ออก)</label>' : ''}
             </form>
@@ -476,6 +487,7 @@
         });
         t.group = fd.get('group');
         t.active = !!fd.get('active');
+        t.warranty = !!fd.get('warranty') || t.customerStatus === FREE;
         if (fd.get('reviewed')) { t.needsReview = false; t.reviewReasons = []; t.reviewedAt = Date.now(); }
         const pea = C.normalizePea(t.peaNo);
         if (t.peaNo && pea) t.peaNo = pea;
@@ -645,7 +657,8 @@
                 lastMaintenance: C.maxIso(t.lastMaintenance, doneDate),
                 lastRecordId: record.id,
                 // บันทึกบำรุงรักษาแล้ว → สถานะการติดต่ออัปเดตเอง (รอบหน้าพอแจ้งวาระจะกลับเป็น "รอการตอบรับ")
-                customerStatus: 'บำรุงรักษาแล้วเสร็จ'
+                customerStatus: 'บำรุงรักษาแล้วเสร็จ',
+                warranty: isWarranty(t)          // อยู่ในประกันก็ยังคงไว้
             });
             await saveTransformer(updated);
             toast(`อัปเดตวาระหม้อแปลง ${t.peaNo}: ครั้งถัดไป ${thDate(updated._due.nextDue)}`,
@@ -795,7 +808,7 @@
                 'วันที่ติดตั้ง': thDate(t.installDate).replace('-', ''),
                 'บำรุงรักษาล่าสุด': thDate(t.lastMaintenance).replace('-', ''),
                 'วาระถัดไป': thDate(t._due.nextDue).replace('-', ''),
-                'สถานะการติดต่อ': t.customerStatus, 'หมายเหตุ': t.notes,
+                'สถานะการติดต่อ': t.customerStatus, 'อยู่ในประกัน': isWarranty(t) ? 'ใช่' : '', 'หมายเหตุ': t.notes,
                 'ต้องตรวจสอบ': t.needsReview ? (t.reviewReasons || []).join(', ') : ''
             }));
             const ws = XLSX.utils.json_to_sheet(rows);
@@ -952,7 +965,7 @@
         addNew: () => openDetail(''), remove: removeTransformer,
         // ใช้โดย letters.js
         load: loadTransformers, find: findById, data: () => state.list, save: saveTransformer, visible: filtered,
-        getConfig, setConfig, contactOf, toast,
+        getConfig, setConfig, contactOf, isWarranty, toast,
         back: () => {
             if (prevPage === 'registry-page') openRegistry();
             else if (typeof window.showHomePage === 'function') window.showHomePage(); else showPage('home-page');

@@ -384,3 +384,17 @@ input[type="time"] { -webkit-appearance: none; appearance: none; width: 100%; ma
 
 /* ไม่ให้ลากเกินขอบ (เด้งเห็นพื้นหลังด้านบน/ล่าง) */
 html, body { overscroll-behavior: none; }
+
+/* ===== แถบสถานะ iOS: ระบบใช้ "สีพื้นทึบ" ของแถบที่ติดขอบบนมาระบาย (สีไล่เฉด/รูปใช้ไม่ได้ → กลายเป็นหมอก) ===== */
+.hs-topbar { background: #3D2352; }
+.tr-status-cap { position: sticky; top: 0; z-index: 60; height: 10px; background-color: #3D2352; }
+@media (min-width: 900px) { .tr-status-cap { display: none; } }
+@media print { .tr-status-cap { display: none !important; } }
+
+/* ===== ปุ่มบันทึกใหม่ในแถบเมนูล่าง: อยู่แนวเดียวกับปุ่มอื่น ===== */
+.hs-bn-add { color: #C97B3D; }
+.hs-bn-add .hs-bn-ic { width: 46px; height: 30px; border-radius: 10px; background: #C97B3D; color: #fff;
+    align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(201,123,61,0.35); }
+.hs-bn-add .hs-bn-ic .ic { width: 20px; height: 20px; stroke-width: 2.6; }
+.hs-bn-item .hs-bn-ic { height: 30px; align-items: center; justify-content: center; }
+.hs-fab { display: none !important; }

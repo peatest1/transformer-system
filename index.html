@@ -138,26 +138,12 @@
         </div>
 
         <!-- ===== BOTTOM NAV + FAB — แสดงเฉพาะมือถือ ===== -->
-        <nav class="hs-bottomnav">
-            <button type="button" class="hs-bn-item active" onclick="window.scrollTo({top:0,behavior:'smooth'})">
-                <span class="hs-bn-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/></svg></span><span>หน้าแรก</span>
-            </button>
-            <button type="button" class="hs-bn-item" onclick="TRUI.openRegistry('all')">
-                <span class="hs-bn-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><span>ทะเบียน</span>
-            </button>
-            <div class="hs-bn-spacer"></div>
-            <button type="button" class="hs-bn-item" onclick="showHistory()">
-                <span class="hs-bn-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>ประวัติ</span>
-            </button>
-            <button type="button" class="hs-bn-item" onclick="TRUI.openSettings()">
-                <span class="hs-bn-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span>ตั้งค่า</span>
-            </button>
-        </nav>
-        <button type="button" class="hs-fab" onclick="newRecordClick()" title="บันทึกข้อมูลใหม่" aria-label="บันทึกข้อมูลใหม่">＋</button>
+        <div class="tr-nav-slot" data-active="home"></div>
     </div>
 
     <!-- ===== 📋 FORM PAGE (ORIGINAL) ===== -->
     <div id="form-page" style="display: none;">
+        <div class="tr-status-cap" aria-hidden="true"></div>
         <div id="app-container">
         <header class="app-header">
             <div class="header-brand">

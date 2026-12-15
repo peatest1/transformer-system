@@ -972,13 +972,13 @@
         document.querySelectorAll('.tr-nav-slot').forEach(slot => {
             const a = slot.dataset.active;
             slot.innerHTML = `<nav class="hs-bottomnav">
-                ${item('home', 'หน้าแรก', 'TRUI.backHome()', a)}
+                ${item('home', 'หน้าแรก', a === 'home' ? "window.scrollTo({top:0,behavior:'smooth'})" : 'TRUI.backHome()', a)}
                 ${item('registry', 'ทะเบียน', "TRUI.openRegistry('all')", a)}
-                <div class="hs-bn-spacer"></div>
+                <button type="button" class="hs-bn-item hs-bn-add" onclick="newRecordClick()" aria-label="บันทึกข้อมูลใหม่">
+                    <span class="hs-bn-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>บันทึกใหม่</span></button>
                 ${item('history', 'ประวัติ', 'showHistory()', a)}
                 ${item('settings', 'ตั้งค่า', 'TRUI.openSettings()', a)}
-            </nav>
-            <button type="button" class="hs-fab" onclick="newRecordClick()" title="บันทึกข้อมูลใหม่" aria-label="บันทึกข้อมูลใหม่">＋</button>`;
+            </nav>`;
         });
     }
 

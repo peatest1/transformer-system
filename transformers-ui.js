@@ -329,7 +329,7 @@
     }
 
     function openRecord(id) {
-        closeModal('tr-detail-modal');
+        document.querySelectorAll('.tr-modal.show').forEach(m => m.classList.remove('show'));
         if (typeof window.loadHistoryRecord === 'function') window.loadHistoryRecord(id);
         else if (typeof loadHistoryRecord === 'function') loadHistoryRecord(id); // eslint-disable-line no-undef
     }
@@ -531,6 +531,8 @@
             closeModal('tr-import-modal');
             toast(`นำเข้าข้อมูลหม้อแปลง ${items.length} รายการเรียบร้อย`);
             refreshViews();
+            // ต่อด้วยการดึงวันบำรุงรักษาจากประวัติที่เคยบันทึกในแอป
+            await syncFromHistory();
         } catch (e) {
             console.error(e);
             alert('นำเข้าไม่สำเร็จ: ' + e.message + '\n(ตรวจสอบสิทธิ์ Firestore Rules ของ collection "transformers")');
@@ -567,6 +569,104 @@
         }
     }
 
+    // =================================================================
+    // 🕘 ดึงวันบำรุงรักษาจากประวัติที่เคยบันทึกในแอป (transformer_history)
+    // =================================================================
+    function recordDate(r) {
+        const d = r.data || {};
+        if (d['sign-date']) return d['sign-date'];
+        if (r.timestamp) {
+            const t = new Date(r.timestamp);
+            return C.todayISO(t);
+        }
+        return null;
+    }
+
+    async function syncFromHistory() {
+        const m = $('tr-sync-modal');
+        m.querySelector('.tr-modal-body').innerHTML = '<p class="tr-muted">กำลังอ่านประวัติการบำรุงรักษาในแอป...</p>';
+        m.querySelector('.tr-modal-foot').innerHTML = `<button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('tr-sync-modal')">ปิด</button>`;
+        m.classList.add('show');
+        try {
+            await loadTransformers();
+            const snap = await db.collection('transformer_history').get();
+            const recs = snap.docs.map(d => d.data());
+            // หาบันทึกล่าสุดของหม้อแปลงแต่ละลูก
+            const latest = new Map();
+            const unmatched = new Map();
+            recs.forEach(r => {
+                const d = r.data || {};
+                const pea = C.normalizePea(r.peaId || d['trans-id']);
+                const date = recordDate(r);
+                if (!date) return;
+                if (pea && findById(pea)) {
+                    const cur = latest.get(pea);
+                    if (!cur || date > cur.date) latest.set(pea, { date, rec: r });
+                } else {
+                    const key = pea || ('?' + (r.location || r.id));
+                    const cur = unmatched.get(key);
+                    if (!cur || date > cur.date) unmatched.set(key, { pea, date, rec: r });
+                }
+            });
+            const updates = [];
+            latest.forEach(({ date, rec }, pea) => {
+                const t = findById(pea);
+                if (!t.lastMaintenance || date > t.lastMaintenance) {
+                    updates.push(Object.assign({}, t, { lastMaintenance: date, lastRecordId: rec.id }));
+                }
+            });
+            for (const t of updates) await saveTransformer(t);
+            state.unmatchedHistory = Array.from(unmatched.values());
+            refreshViews();
+            const um = state.unmatchedHistory;
+            m.querySelector('.tr-modal-body').innerHTML = `
+                <div class="tr-import-sum">
+                    <div>ประวัติในแอป <strong>${recs.length}</strong> รายการ</div>
+                    <div>ตรงกับทะเบียน <strong>${latest.size}</strong> ลูก</div>
+                    <div>อัปเดตวันบำรุงรักษา <strong>${updates.length}</strong> ลูก</div>
+                </div>
+                ${updates.length ? `<ul class="tr-mini">${updates.map(t => `<li onclick="TRUI.openDetail('${esc(t.id)}')">
+                    <div class="tr-mini-main"><strong>${esc(t.peaNo)}</strong><span>${esc(t.name || t.location)}</span></div>
+                    <div class="tr-mini-side tr-st-ok">${thDate(t.lastMaintenance)}</div></li>`).join('')}</ul>` : ''}
+                ${um.length ? `<h4 style="margin:1rem 0 .3rem;color:var(--primary-color)">⚠️ ${um.length} หม้อแปลงในประวัติที่ไม่มีในทะเบียน</h4>
+                    <p class="tr-muted">อาจเป็นหม้อแปลงที่ไม่อยู่ในชีต หรือพิมพ์เลข PEA ไม่ตรงกัน — กดที่รายการเพื่อเปิดบันทึกเดิม
+                    หรือกด "เพิ่มเข้าทะเบียน" เพื่อสร้างหม้อแปลงจากข้อมูลในบันทึก</p>
+                    <ul class="tr-mini">${um.map(u => `<li onclick="TRUI.openRecord(${Number(u.rec.id)})">
+                        <div class="tr-mini-main"><strong>${esc(u.pea || 'ไม่มีเลข PEA')}</strong><span>${esc(u.rec.location || '')}</span></div>
+                        <div class="tr-mini-side">${thDate(u.date)}</div></li>`).join('')}</ul>` : ''}`;
+            m.querySelector('.tr-modal-foot').innerHTML = `
+                ${um.some(u => u.pea) ? `<button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.addUnmatched()">＋ เพิ่มเข้าทะเบียน (${um.filter(u => u.pea).length})</button>` : ''}
+                <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('tr-sync-modal')">ปิด</button>`;
+        } catch (e) {
+            console.error(e);
+            m.querySelector('.tr-modal-body').innerHTML = `<p class="tr-warn">อ่านประวัติไม่สำเร็จ: ${esc(e.message)}</p>`;
+        }
+    }
+
+    // สร้างหม้อแปลงในทะเบียนจากบันทึกเดิมที่มีเลข PEA แต่ไม่อยู่ในทะเบียน
+    async function addUnmatched() {
+        const list = (state.unmatchedHistory || []).filter(u => u.pea && !findById(u.pea));
+        try {
+            for (const u of list) {
+                const d = u.rec.data || {};
+                await saveTransformer({
+                    id: u.pea, peaNo: u.pea, ca: '', name: u.rec.location || d['location'] || '',
+                    phone: '', location: d['location'] || u.rec.location || '', branch: d['pea-branch'] || '',
+                    kva: Number(d['size-kva']) || null, businessType: '', installYear: null, installDate: null,
+                    trType: '', meterNo: '', group: 'customer', subGroup: '', customerStatus: '', notes: '',
+                    lastMaintenance: u.date, lastRecordId: u.rec.id, active: true,
+                    needsReview: true, reviewReasons: ['เพิ่มจากประวัติในแอป — เติมข้อมูลลูกค้าให้ครบ'],
+                    source: 'ประวัติการบันทึกในแอป', createdAt: Date.now()
+                });
+            }
+            closeModal('tr-sync-modal');
+            toast(`เพิ่มหม้อแปลง ${list.length} ลูกเข้าทะเบียนแล้ว`);
+            refreshViews();
+        } catch (e) {
+            alert('เพิ่มไม่สำเร็จ: ' + e.message);
+        }
+    }
+
     // ---------- ผูกเหตุการณ์ ----------
     function bind() {
         const q = $('tr-reg-search');
@@ -587,7 +687,7 @@
 
     window.TRUI = {
         openRegistry, openDetail, saveDetail, closeModal, startMaintenance, openImport, commitImport,
-        exportExcel, renderDashboard, openRecord, showPage,
+        exportExcel, renderDashboard, openRecord, showPage, syncFromHistory, addUnmatched,
         addNew: () => openDetail(''),
         backHome: () => { if (typeof window.showHomePage === 'function') window.showHomePage(); else showPage('home-page'); }
     };

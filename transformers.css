@@ -85,7 +85,7 @@
 .tr-page-head h1 { font-family: var(--font-display); font-size: 1.15rem; margin: 0; flex: 1; }
 .tr-page-head .tr-btn { background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.25); }
 .tr-page-head .tr-btn:hover { background: rgba(255,255,255,0.22); }
-.tr-page-actions { display: flex; gap: 0.4rem; }
+.tr-page-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .tr-page-body { max-width: 1200px; margin: 0 auto; padding: 1rem; }
 
 .tr-toolbar { display: flex; gap: 0.5rem; margin-bottom: 0.7rem; }

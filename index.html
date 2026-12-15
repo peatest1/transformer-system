@@ -733,6 +733,7 @@
             <div class="tr-page-actions">
                 <button type="button" class="tr-btn" onclick="TRUI.addNew()">＋ เพิ่ม</button>
                 <button type="button" class="tr-btn" onclick="TRUI.openImport()">📥 นำเข้า</button>
+                <button type="button" class="tr-btn" onclick="TRUI.syncFromHistory()">🕘 ดึงจากประวัติ</button>
                 <button type="button" class="tr-btn" onclick="TRUI.exportExcel()">📤 Excel</button>
             </div>
         </header>
@@ -763,6 +764,11 @@
     <div id="tr-detail-modal" class="tr-modal"><div class="tr-modal-box">
         <div class="tr-modal-head"><h3 class="tr-modal-title"></h3>
             <button type="button" class="tr-modal-x" onclick="TRUI.closeModal('tr-detail-modal')">&times;</button></div>
+        <div class="tr-modal-body"></div><div class="tr-modal-foot"></div>
+    </div></div>
+    <div id="tr-sync-modal" class="tr-modal"><div class="tr-modal-box">
+        <div class="tr-modal-head"><h3 class="tr-modal-title">🕘 ดึงวันบำรุงรักษาจากประวัติในแอป</h3>
+            <button type="button" class="tr-modal-x" onclick="TRUI.closeModal('tr-sync-modal')">&times;</button></div>
         <div class="tr-modal-body"></div><div class="tr-modal-foot"></div>
     </div></div>
     <div id="tr-import-modal" class="tr-modal"><div class="tr-modal-box">

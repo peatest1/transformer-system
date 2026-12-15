@@ -989,13 +989,19 @@ async function loadHistoryRecord(id, options = {}) {
             await fetchLogoAsBase64();
         }
         saveToHistory();
+        const sigData = isCanvasBlank() ? '' : canvas.toDataURL('image/png');
+        const printHTML = buildRecordPrintHTML(sigData);
+        printRecordHTML(printHTML);
+    }
+
+    // สร้าง HTML แบบฟอร์ม "บันทึกผลการบำรุงรักษาหม้อแปลง" จากค่าในฟอร์มปัจจุบัน
+    // (ใช้ร่วมกับ letters.js เพื่อพิมพ์แนบท้ายหนังสือแจ้งค่าใช้จ่าย)
+    function buildRecordPrintHTML(sigData) {
         const v = (id) => {
             const el = document.getElementById(id);
             return el ? el.value : '';
         };
         const check = (val, target) => val === target ? '✓' : '';
-
-        const sigData = isCanvasBlank() ? '' : canvas.toDataURL('image/png');
 
         const printHTML = `
             <div class="print-page">
@@ -1362,7 +1368,11 @@ async function loadHistoryRecord(id, options = {}) {
 
             ${buildCostPage()}
         `;
-        
+        return printHTML;
+    }
+    window.buildRecordPrintHTML = buildRecordPrintHTML;
+
+    function printRecordHTML(printHTML) {
         document.getElementById('print-container').innerHTML = printHTML;
 
         const printContainerEl = document.getElementById('print-container');

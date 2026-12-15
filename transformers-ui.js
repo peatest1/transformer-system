@@ -96,7 +96,10 @@
             if (typeof db === 'undefined' || !db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
             await authReady();
             const snap = await db.collection(COLLECTION).get();
-            state.list = snap.docs.map(d => withDue(Object.assign({ id: d.id }, d.data())));
+            const all = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+            // หม้อแปลงที่ลบแล้วเก็บไว้เป็นเครื่องหมาย (deleted) เพื่อไม่ให้นำเข้าจากชีตซ้ำ
+            state.deletedIds = new Set(all.filter(t => t.deleted).map(t => t.id));
+            state.list = all.filter(t => !t.deleted).map(withDue);
             state.loaded = true;
             return state.list;
         })();
@@ -107,7 +110,9 @@
     async function saveTransformer(t) {
         const data = stripPrivate(t);
         data.updatedAt = Date.now();
+        data.deleted = false;   // เพิ่มกลับเข้าทะเบียนได้ (เลข PEA เดิมที่เคยลบ)
         await db.collection(COLLECTION).doc(t.id).set(data, { merge: true });
+        if (state.deletedIds) state.deletedIds.delete(t.id);
         const i = state.list.findIndex(x => x.id === t.id);
         withDue(t);
         if (i >= 0) state.list[i] = t; else state.list.push(t);
@@ -356,6 +361,7 @@
             ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.startMaintenance('${esc(t.id)}')">🔧 บันทึกการบำรุงรักษา</button>
                 <button type="button" class="tr-btn" onclick="TRLetters.openNotice('${esc(t.id)}')">📄 หนังสือแจ้งวาระ</button>`}
             <button type="button" class="tr-btn" onclick="TRUI.saveDetail('${esc(t.id)}')">💾 บันทึกข้อมูล</button>
+            ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-danger" onclick="TRUI.remove('${esc(t.id)}')">🗑️ ลบออกจากทะเบียน</button>`}
             <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('tr-detail-modal')">ปิด</button>`;
         m.classList.add('show');
         if (!isNew && t.peaNo) loadRecordHistory(t.peaNo);
@@ -420,6 +426,28 @@
         }
     }
 
+    // ลบหม้อแปลงออกจากทะเบียน (เช่น ถอนการติดตั้ง) — ประวัติการบำรุงรักษาเดิมยังอยู่ครบ
+    async function removeTransformer(id) {
+        const t = findById(id);
+        if (!t) return;
+        const label = `${t.peaNo || t.id} ${t.name || t.location || ''}`.trim();
+        if (!confirm(`ลบหม้อแปลง ${label} ออกจากทะเบียน?\n\n• ประวัติการบำรุงรักษาที่เคยบันทึกยังอยู่ครบ\n• นำเข้าจาก Google Sheet ครั้งหน้า รายการนี้จะไม่ถูกเพิ่มกลับมา\n\nถ้าแค่หยุดใช้ชั่วคราว ให้เอาเครื่องหมาย "ใช้งานอยู่" ออกแทน`)) return;
+        try {
+            await db.collection(COLLECTION).doc(id).set({
+                deleted: true, deletedAt: Date.now(), updatedAt: Date.now(),
+                deletedBy: (JSON.parse(localStorage.getItem('pea_current_user') || '{}').name) || ''
+            }, { merge: true });
+            state.list = state.list.filter(x => x.id !== id);
+            (state.deletedIds = state.deletedIds || new Set()).add(id);
+            closeModal('tr-detail-modal');
+            toast(`ลบ ${label} ออกจากทะเบียนแล้ว`);
+            refreshViews();
+        } catch (e) {
+            console.error(e);
+            alert('ลบไม่สำเร็จ: ' + e.message + permissionHelp(e));
+        }
+    }
+
     function closeModal(id) { const m = $(id); if (m) m.classList.remove('show'); }
 
     function refreshViews() {
@@ -442,6 +470,10 @@
         closeModal('tr-detail-modal');
         if (typeof window.newRecordClick === 'function') window.newRecordClick();
         const reg = $('registry-page'); if (reg) reg.style.display = 'none';
+        fillFormFrom(t);
+    }
+
+    function fillFormFrom(t) {
         state.currentId = t.id;
         setField('location', t.location && t.name && !t.location.includes(t.name) ? `${t.name} (${t.location})` : (t.location || t.name));
         setField('trans-id', t.peaNo);
@@ -449,7 +481,82 @@
         setField('size-kva', t.kva);
         setField('last-maintenance', t.lastMaintenance);
         const sd = $('sign-date'); if (sd && !sd.value) sd.value = C.todayISO();
-        toast(`เติมข้อมูลหม้อแปลง ${t.peaNo} ให้แล้ว`);
+        toast(`เติมข้อมูลหม้อแปลง ${t.peaNo || t.name} ให้แล้ว`);
+    }
+
+    // ---------- ค้นหาหม้อแปลงขณะพิมพ์ในฟอร์ม (ช่อง PEA และ สถานที่) ----------
+    function searchTransformers(q, byName) {
+        q = String(q || '').trim().toLowerCase();
+        const digits = q.replace(/\D/g, '');
+        if (byName ? q.length < 2 : digits.length < 2) return [];
+        const hits = [];
+        for (const t of state.list) {
+            const pea = String(t.peaNo || '').replace(/\D/g, '');
+            let score = -1;
+            if (!byName && pea) {
+                if (pea.startsWith(digits)) score = 0;
+                else if (pea.slice(2).startsWith(digits)) score = 1;   // พิมพ์ไม่ใส่ 2 หลักหน้า
+                else if (pea.includes(digits)) score = 2;
+            }
+            if (byName) {
+                const hay = `${t.name || ''} ${t.location || ''} ${t.ca || ''}`.toLowerCase();
+                const i = hay.indexOf(q);
+                if (i === 0) score = 0; else if (i > 0) score = 1;
+            }
+            if (score >= 0) hits.push([score, t]);
+        }
+        return hits.sort((a, b) => a[0] - b[0] || String(a[1].peaNo).localeCompare(String(b[1].peaNo)))
+            .slice(0, 8).map(h => h[1]);
+    }
+
+    function attachSuggest(inputId, byName) {
+        const input = $(inputId);
+        if (!input || input.dataset.trSuggest) return;
+        input.dataset.trSuggest = '1';
+        input.setAttribute('autocomplete', 'off');
+        const wrap = input.parentElement;
+        wrap.classList.add('tr-sg-wrap');
+        const box = document.createElement('ul');
+        box.className = 'tr-sg';
+        box.hidden = true;
+        wrap.appendChild(box);
+        let items = [], active = -1;
+        const hide = () => { box.hidden = true; active = -1; };
+        const pick = t => { hide(); fillFormFrom(t); };
+        const render = () => {
+            if (!items.length) { hide(); return; }
+            box.innerHTML = items.map((t, i) => {
+                const d = t._due || {};
+                return `<li data-i="${i}" class="${i === active ? 'on' : ''}">
+                    <div><strong>${esc(t.peaNo || '—')}</strong> · ${esc(t.kva ? t.kva + ' kVA' : '')}
+                        ${d.status && STATUS[d.status] ? `<span class="tr-badge ${STATUS[d.status].cls}">${STATUS[d.status].label}</span>` : ''}</div>
+                    <span>${esc(t.name || '')}${t.location && t.location !== t.name ? ' · ' + esc(t.location) : ''}</span></li>`;
+            }).join('');
+            box.hidden = false;
+        };
+        const update = async () => {
+            try { await loadTransformers(); } catch (e) { return; }
+            items = searchTransformers(input.value, byName);
+            active = -1;
+            render();
+        };
+        input.addEventListener('input', update);
+        input.addEventListener('focus', () => { if (input.value) update(); else loadTransformers().catch(() => {}); });
+        input.addEventListener('blur', () => setTimeout(hide, 150));
+        input.addEventListener('keydown', e => {
+            if (box.hidden) return;
+            if (e.key === 'ArrowDown') { active = Math.min(items.length - 1, active + 1); render(); e.preventDefault(); }
+            else if (e.key === 'ArrowUp') { active = Math.max(0, active - 1); render(); e.preventDefault(); }
+            else if (e.key === 'Enter' && active >= 0) { pick(items[active]); e.preventDefault(); }
+            else if (e.key === 'Escape') hide();
+        });
+        // pointerdown: เลือกก่อน input เสีย focus (สำคัญบน iPhone)
+        box.addEventListener('pointerdown', e => {
+            const li = e.target.closest('li');
+            if (!li) return;
+            e.preventDefault();
+            pick(items[Number(li.dataset.i)]);
+        });
     }
 
     // เรียกจาก saveToHistory() ใน script.js หลังบันทึกขึ้น Firestore สำเร็จ
@@ -458,7 +565,9 @@
             const data = record.data || {};
             const pea = C.normalizePea(record.peaId || data['trans-id']);
             await loadTransformers();
-            let t = (state.currentId && findById(state.currentId)) || (pea && findById(pea));
+            let cur = state.currentId && findById(state.currentId);
+            if (cur && cur.peaNo && pea && cur.peaNo !== pea) cur = null;   // แก้เลข PEA เป็นลูกอื่นภายหลัง
+            let t = cur || (pea && findById(pea));
             state.currentId = null;
             if (!t) return;    // หม้อแปลงไม่อยู่ในทะเบียน — ไม่ต้องทำอะไร
             const doneDate = data['sign-date'] || C.todayISO();
@@ -521,6 +630,9 @@
             if (!parsed.transformers.length) throw new Error('ไม่พบข้อมูลหม้อแปลง — ต้องมีแท็บชื่อ DATA หรือ แขวงทางหลวง');
             await loadTransformers().catch(() => []);
             const existing = new Map(state.list.map(t => [t.id, t]));
+            const deleted = state.deletedIds || new Set();
+            const skipped = parsed.transformers.filter(t => deleted.has(t.id)).length;
+            parsed.transformers = parsed.transformers.filter(t => !deleted.has(t.id));
             let added = 0, updated = 0;
             parsed.transformers.forEach(t => { if (existing.has(t.id)) updated++; else added++; });
             const review = parsed.transformers.filter(t => t.needsReview);
@@ -533,6 +645,7 @@
                     <div>แขวงทางหลวง <strong>${s.byGroup.highway || 0}</strong></div>
                     <div>ใหม่ <strong>${added}</strong> · อัปเดต <strong>${updated}</strong></div>
                 </div>
+                ${skipped ? `<p class="tr-muted">ข้าม ${skipped} รายการที่เคยลบออกจากทะเบียนแล้ว</p>` : ''}
                 <p class="tr-muted">อ่านจากแท็บ: ${esc(parsed.sheetsUsed.join(', '))}.
                     หม้อแปลงที่มีในแอปแล้ว: ข้อมูลที่แก้ไขในแอปจะไม่ถูกทับ ชีตเติมให้เฉพาะช่องที่ว่าง และใช้วันบำรุงรักษาล่าสุดที่ใหม่กว่า</p>
                 ${review.length ? `<details class="tr-review"><summary>⚠️ ${review.length} รายการต้องตรวจสอบภายหลัง (นำเข้าได้ แล้วแก้ในแอป)</summary>
@@ -657,7 +770,7 @@
                 if (pea && findById(pea)) {
                     const cur = latest.get(pea);
                     if (!cur || date > cur.date) latest.set(pea, { date, rec: r });
-                } else {
+                } else if (!(pea && state.deletedIds && state.deletedIds.has(pea))) {
                     const key = pea || ('?' + (r.location || r.id));
                     const cur = unmatched.get(key);
                     if (!cur || date > cur.date) unmatched.set(key, { pea, date, rec: r });
@@ -734,6 +847,8 @@
         document.querySelectorAll('.tr-modal').forEach(m => {
             m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
         });
+        attachSuggest('trans-id', false);
+        attachSuggest('location', true);
         // หน้าแรกเปิดอยู่แล้วตอนโหลด → วาดแดชบอร์ด
         setTimeout(renderDashboard, 300);
     }
@@ -743,7 +858,7 @@
     window.TRUI = {
         openRegistry, openDetail, saveDetail, closeModal, startMaintenance, openImport, commitImport,
         exportExcel, renderDashboard, dashTab: setDashTab, openRecord, showPage, syncFromHistory, addUnmatched,
-        addNew: () => openDetail(''),
+        addNew: () => openDetail(''), remove: removeTransformer,
         // ใช้โดย letters.js
         load: loadTransformers, find: findById, data: () => state.list, save: saveTransformer, visible: filtered,
         backHome: () => { if (typeof window.showHomePage === 'function') window.showHomePage(); else showPage('home-page'); }

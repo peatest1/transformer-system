@@ -25,6 +25,7 @@
 .tr-btn-primary { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
 .tr-btn-primary:hover { background: var(--primary-light); color: #fff; }
 .tr-btn-ghost { border-color: transparent; background: transparent; }
+.tr-btn-danger { color: #B3261E; border-color: #F0C9C5; background: #FFF5F4; }
 .tr-btn-sm { padding: 0.32rem 0.6rem; font-size: 0.8rem; }
 
 /* ---------- แดชบอร์ด ---------- */
@@ -234,3 +235,35 @@
 /* ตั้งค่า: เหลือเฉพาะการ์ดผู้ใช้ (สาขา/เวอร์ชันไม่จำเป็นบนหน้าแรก) */
 .hs-settings-grid .hs-settings-card:not(:first-child) { display: none; }
 @media (min-width: 900px) { .hs-settings-grid { grid-template-columns: 1fr !important; } }
+
+/* ค้นหาหม้อแปลงในฟอร์มบันทึก (ช่อง PEA / สถานที่) */
+.tr-sg-wrap { position: relative; }
+.tr-sg {
+    position: absolute; left: 0; right: 0; top: 100%; z-index: 60; margin: 4px 0 0; padding: 4px; list-style: none;
+    background: #fff; border: 1px solid #E2D9EA; border-radius: 12px; box-shadow: 0 12px 28px rgba(36,27,46,0.18);
+    max-height: 320px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+.tr-sg li { padding: 0.55rem 0.7rem; border-radius: 8px; cursor: pointer; line-height: 1.35; }
+.tr-sg li + li { border-top: 1px solid #F3EEF6; }
+.tr-sg li:hover, .tr-sg li.on { background: #F5EFF9; }
+.tr-sg li div { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; font-size: 0.95rem; color: #241B2E; }
+.tr-sg li span:not(.tr-badge) { display: block; font-size: 0.82rem; color: #7A6E86; }
+.tr-sg .tr-badge { font-size: 0.7rem; padding: 0.05rem 0.45rem; }
+
+/* ---------- iPhone: แถบสถานะ (เวลา/แบตเตอรี่) เป็นสีม่วงทึบ ไม่มีหมอก ----------
+   viewport-fit=cover + status-bar-style black-translucent: หน้าเว็บกินพื้นที่ใต้แถบสถานะ
+   จึงเว้นระยะด้านบนเท่าความสูงแถบสถานะ แล้ววางแผ่นสีม่วงทึบปิดไว้ (เนื้อหาเลื่อนลอดใต้ไม่เห็น) */
+body { padding-top: env(safe-area-inset-top, 0px); }
+body::before {
+    content: ''; position: fixed; top: 0; left: 0; right: 0; z-index: 2000;
+    height: env(safe-area-inset-top, 0px); background: #3D2352; pointer-events: none;
+}
+@media print {
+    body { padding-top: 0 !important; }
+    body::before { display: none !important; }
+}
+/* แถบหัวหน้าแรกติดด้านบนตอนเลื่อน (Safari บน iOS ใช้สีแถบนี้ระบายแถบสถานะ แทนหมอกสีพื้นหลัง) */
+.hs-shell { overflow-x: clip; }
+.hs-topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; }
+.tr-page-head { top: env(safe-area-inset-top, 0px); }
+@media print { .hs-topbar, .tr-page-head { position: static; } }

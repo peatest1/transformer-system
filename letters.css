@@ -37,6 +37,9 @@
 }
 .lt-head { display: flex; justify-content: space-between; align-items: flex-end; }
 .lt-logo { width: 120px; height: auto; margin-left: -18px; }
+.lt-logo-space { width: 120px; height: 112px; margin-left: -18px; border: 1.5px dashed #C9BFD3; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center; text-align: center; color: #A99BB6; font-size: 10pt; line-height: 1.3; }
+.lt-attach-note { width: 100%; max-width: 794px; text-align: center; padding: 0.7rem; border-radius: 10px; background: #FFF6E8; color: #8A5A1E; font-size: 0.9rem; }
 .lt-office { font-size: 12pt; line-height: 1.5; padding-bottom: 2px; }
 .lt-no { margin-top: 2px; }
 .lt-blank { display: inline-block; min-width: 70px; }
@@ -83,6 +86,9 @@
     .lt-sheet:last-child { page-break-after: auto; break-after: auto; }
     .lt-table tr { page-break-inside: avoid; break-inside: avoid; }
     .lt-logo { margin-left: -10px; width: 108px; }
+    .lt-logo-space { border: 0 !important; margin-left: -10px; width: 108px; height: 100px; }
+    .lt-logo-space span, .lt-attach-note { display: none !important; }
+    #print-container:not(:empty) { break-before: page; page-break-before: always; }
     /* กระชับให้ลงหน้าเดียว (พื้นที่พิมพ์ ~1060px) */
     .lt-sheet { font-size: 12pt !important; line-height: 1.45 !important; }
     .lt-sign { margin-top: 24px; }

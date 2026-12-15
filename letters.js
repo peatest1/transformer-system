@@ -18,6 +18,8 @@
         office: 'การไฟฟ้าส่วนภูมิภาคสาขาเบตง\n1 ถนนสโมสร ตำบลเบตง อำเภอเบตง\nจังหวัดยะลา 95110',
         prefix: 'มท 5307.74/กฟส.เบตง',
         thaiDigits: true,
+        printLogo: false,      // ใช้กระดาษหัวจดหมายที่มีตราอยู่แล้ว — ไม่พิมพ์โลโก้ แค่เว้นที่ไว้
+        printOffice: true,
         notice: {
             subject: 'แจ้งรายละเอียดการบริการของการไฟฟ้าส่วนภูมิภาคสาขาเบตง',
             attachments: 'ใบแจ้งความต้องการให้ตรวจสอบและบำรุงรักษาหม้อแปลงไฟฟ้า',
@@ -47,6 +49,8 @@
             return {
                 office: s.office || DEFAULTS.office, prefix: s.prefix || DEFAULTS.prefix,
                 thaiDigits: s.thaiDigits !== undefined ? s.thaiDigits : DEFAULTS.thaiDigits,
+                printLogo: s.printLogo !== undefined ? s.printLogo : DEFAULTS.printLogo,
+                printOffice: s.printOffice !== undefined ? s.printOffice : DEFAULTS.printOffice,
                 notice: Object.assign({}, DEFAULTS.notice, s.notice || {}),
                 completion: Object.assign({}, DEFAULTS.completion, s.completion || {}),
                 prices: Object.assign({}, s.prices || {})
@@ -215,7 +219,7 @@
         const tr = (transformerId && TRUI.find(transformerId)) || (pea && TRUI.find(pea)) || null;
         const settings = loadSettings();
         const kva = d['size-kva'] || (tr && tr.kva) || '';
-        st.type = 'completion'; st.settings = settings; st.bulk = false;
+        st.type = 'completion'; st.settings = settings; st.bulk = false; st.formHtml = '';
         st.letters = [{
             recordId: rec ? rec.id : null, transformerId: tr ? tr.id : null,
             to: (tr && tr.name) || (rec && rec.location) || '',
@@ -225,13 +229,34 @@
             costs: costLinesFromRecord(rec, kva, settings)
         }];
         st.common = commonDefaults('completion', settings);
+        st.formHtml = rec ? await buildFormHtml(rec) : '';
         renderEditor();
+    }
+
+    // แบบฟอร์ม "บันทึกผลการบำรุงรักษาหม้อแปลง" ของแอปเดิม (script.js) สำหรับพิมพ์แนบท้ายหนังสือ
+    // โหลดบันทึกลงฟอร์มชั่วคราว สร้าง HTML แล้วล้างฟอร์มคืน
+    async function buildFormHtml(rec) {
+        if (typeof window.buildRecordPrintHTML !== 'function' || typeof window.loadHistoryRecord !== 'function') return '';
+        try {
+            await window.loadHistoryRecord(rec.id, { skipNavigate: true });
+            return window.buildRecordPrintHTML(rec.signature || '');
+        } catch (e) {
+            console.error('สร้างแบบฟอร์มบันทึกผลไม่สำเร็จ:', e);
+            return '';
+        } finally {
+            try {
+                currentEditingRecordId = null;            // ตัวแปรของ script.js
+                if (typeof clearAllForm === 'function') clearAllForm();
+                if (typeof window.restoreCostState === 'function') window.restoreCostState({});
+            } catch (e) { /* ignore */ }
+        }
     }
 
     function commonDefaults(type, s) {
         const p = s[type];
         return {
             no: '', date: C.todayISO(), office: s.office, prefix: s.prefix, thaiDigits: s.thaiDigits,
+            printLogo: !!s.printLogo, printOffice: !!s.printOffice, attachForm: true,
             subject: p.subject, attachments: p.attachments, intro: p.intro || '', body: p.body || '',
             closing: p.closing, signName: p.signName, signPos: p.signPos, footer: p.footer,
             showPrice: !!p.showPrice, priceRemark: p.priceRemark || ''
@@ -244,8 +269,9 @@
     function headerHtml(c) {
         return `
             <div class="lt-head">
-                <img class="lt-logo" src="pea-logo.png" alt="">
-                <div class="lt-office">${lines(c.office).map(t).join('<br>')}</div>
+                ${c.printLogo ? '<img class="lt-logo" src="pea-logo.png" alt="">'
+                    : '<div class="lt-logo-space"><span>พื้นที่หัวกระดาษ<br>(ไม่พิมพ์)</span></div>'}
+                <div class="lt-office">${c.printOffice ? lines(c.office).map(t).join('<br>') : ''}</div>
             </div>
             <div class="lt-no">ที่ ${t(c.prefix)}${c.no ? t(c.no) : '<span class="lt-blank"></span>'}</div>
             <div class="lt-date">${t(fullDate(c.date))}</div>`;
@@ -398,6 +424,9 @@
                     ${field('ลงวันที่', 'date', 'date')}
                     ${specific}
                     ${isNotice ? field('แสดงค่าบำรุงรักษาในตาราง (แบบเสนอราคา)', 'showPrice', 'checkbox', 'span-2') : ''}
+                    ${!isNotice ? (st.formHtml
+                        ? field('พิมพ์ "บันทึกผลการบำรุงรักษาหม้อแปลง" (แบบฟอร์มเดิม พร้อมรายละเอียดค่าใช้จ่าย) แนบท้ายหนังสือ', 'attachForm', 'checkbox', 'span-2')
+                        : '<div class="lt-f span-2 tr-muted">ไม่พบบันทึกการบำรุงรักษาในแอป — พิมพ์ได้เฉพาะหนังสือ</div>') : ''}
                     ${field('เรื่อง', 'subject', 'text', 'span-2')}
                     ${field('สิ่งที่ส่งมาด้วย (บรรทัดละ 1 รายการ · ใส่ | แล้วตามด้วยจำนวน)', 'attachments', 'textarea', 'span-2')}
                     ${isNotice ? field('ย่อหน้าแรก (ก่อนตาราง)', 'intro', 'textarea', 'span-2') : ''}
@@ -407,6 +436,8 @@
                     ${field('ชื่อผู้ลงนาม', 'signName', 'text', 'span-2')}
                     ${field('ตำแหน่งผู้ลงนาม', 'signPos', 'textarea', 'span-2')}
                     ${field('ส่วนงานท้ายหนังสือ', 'footer', 'textarea', 'span-2')}
+                    ${field('พิมพ์โลโก้ (ปิดไว้ถ้าใช้กระดาษหัวจดหมาย)', 'printLogo', 'checkbox')}
+                    ${field('พิมพ์ที่อยู่สำนักงาน', 'printOffice', 'checkbox')}
                     ${field('ที่อยู่หัวหนังสือ', 'office', 'textarea')}
                     ${field('เลขที่หนังสือ (ส่วนหน้า)', 'prefix')}
                     ${field('ใช้ตัวเลขไทย', 'thaiDigits', 'checkbox', 'span-2')}
@@ -443,7 +474,9 @@
         useThaiDigits = !!st.common.thaiDigits;
         const html = st.letters.map(L => st.type === 'notice' ? noticeHtml(L, st.common) : completionHtml(L, st.common)).join('');
         const box = $('letter-page').querySelector('.lt-preview');
-        box.innerHTML = html;
+        const att = st.type === 'completion' && st.formHtml && st.common.attachForm
+            ? '<div class="lt-attach-note">📎 ตอนพิมพ์จะมี "บันทึกผลการบำรุงรักษาหม้อแปลง" (แบบฟอร์มเดิม) ต่อท้ายหนังสือ</div>' : '';
+        box.innerHTML = html + att;
         fitPreview();
     }
 
@@ -462,6 +495,7 @@
     function rememberSettings() {
         const s = st.settings, c = st.common, p = s[st.type];
         s.office = c.office; s.prefix = c.prefix; s.thaiDigits = !!c.thaiDigits;
+        s.printLogo = !!c.printLogo; s.printOffice = !!c.printOffice;
         ['subject', 'attachments', 'intro', 'body', 'closing', 'signName', 'signPos', 'footer', 'priceRemark'].forEach(k => {
             if (k in p) p[k] = c[k];
         });
@@ -505,6 +539,13 @@
 
     function printLetters() {
         rememberSettings();
+        // หนังสือแจ้งค่าใช้จ่าย: ใส่แบบฟอร์มบันทึกผลลง #print-container (แสดงเฉพาะตอนพิมพ์ ต่อจากหนังสือ)
+        const pc = $('print-container');
+        if (pc) {
+            pc.innerHTML = (st.type === 'completion' && st.common.attachForm && st.formHtml) ? st.formHtml : '';
+            const clear = () => { pc.innerHTML = ''; window.removeEventListener('afterprint', clear); };
+            window.addEventListener('afterprint', clear);
+        }
         // เรียก window.print() ทันทีในจังหวะกดปุ่ม (iOS จะหน่วงหน้าต่างพิมพ์ถ้ามี await คั่น)
         // ตอนพิมพ์ CSS จะแสดงเฉพาะแผ่นหนังสือใน #letter-page (หน้าอื่นถูกซ่อนอยู่แล้ว)
         try { window.print(); } catch (e) { alert('เปิดหน้าต่างพิมพ์ไม่สำเร็จ'); }

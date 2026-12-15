@@ -64,11 +64,30 @@
     }
 
     // ---------- Firestore ----------
+    // รอให้ Firebase Auth กู้สถานะล็อกอินก่อน เพื่อให้คำขอไป Firestore แนบสิทธิ์ผู้ใช้ไปด้วย
+    // (กฎ Firestore ของ collection transformers อนุญาตเฉพาะผู้ที่ล็อกอิน)
+    let authPromise = null;
+    function authReady() {
+        if (!window.firebase || typeof firebase.auth !== 'function') return Promise.resolve(null);
+        if (!authPromise) {
+            authPromise = new Promise(resolve => {
+                const stop = firebase.auth().onAuthStateChanged(u => { stop(); resolve(u); });
+            });
+        }
+        return authPromise;
+    }
+    function permissionHelp(e) {
+        if (!e || !/permission/i.test(e.code || e.message || '')) return '';
+        return firebase && firebase.auth && !firebase.auth().currentUser
+            ? '\n\nเซสชันล็อกอินหมดอายุ — กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่'
+            : '\n\nFirestore Rules ยังไม่อนุญาต collection "transformers" — ต้องเพิ่มกฎใน Firebase Console';
+    }
     async function loadTransformers(force) {
         if (state.loaded && !force) return state.list;
         if (state.loading && !force) return state.loading;
         state.loading = (async () => {
             if (typeof db === 'undefined' || !db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
+            await authReady();
             const snap = await db.collection(COLLECTION).get();
             state.list = snap.docs.map(d => withDue(Object.assign({ id: d.id }, d.data())));
             state.loaded = true;
@@ -98,7 +117,7 @@
         } catch (e) {
             console.error(e);
             box.querySelector('.tr-dash-body').innerHTML =
-                `<p class="tr-empty">โหลดทะเบียนหม้อแปลงไม่สำเร็จ: ${esc(e.message)}</p>`;
+                `<p class="tr-empty">โหลดทะเบียนหม้อแปลงไม่สำเร็จ: ${esc(e.message + permissionHelp(e))}</p>`;
             return;
         }
         const s = C.summarize(state.list);
@@ -278,6 +297,7 @@
         const t = isNew ? { id: '', group: 'customer', active: true } : findById(id);
         if (!t) return;
         const d = isNew ? { status: 'unknown' } : t._due;
+        document.querySelectorAll('.tr-modal.show').forEach(x => x.classList.remove('show'));
         const m = $('tr-detail-modal');
         m.querySelector('.tr-modal-title').textContent = isNew ? 'เพิ่มหม้อแปลง' : `หม้อแปลง ${t.peaNo || t.id}`;
         m.querySelector('.tr-modal-body').innerHTML = `
@@ -316,6 +336,7 @@
         if (!box || typeof db === 'undefined' || !db) return;
         box.innerHTML = '<div class="tr-muted">กำลังโหลดประวัติการบำรุงรักษา...</div>';
         try {
+            await authReady();
             const snap = await db.collection('transformer_history').where('peaId', '==', peaNo).get();
             const recs = snap.docs.map(d => d.data()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
             box.innerHTML = '<h4>ประวัติที่บันทึกในแอป</h4>' + (recs.length
@@ -532,10 +553,10 @@
             toast(`นำเข้าข้อมูลหม้อแปลง ${items.length} รายการเรียบร้อย`);
             refreshViews();
             // ต่อด้วยการดึงวันบำรุงรักษาจากประวัติที่เคยบันทึกในแอป
-            await syncFromHistory();
+            await syncFromHistory({ quiet: true });
         } catch (e) {
             console.error(e);
-            alert('นำเข้าไม่สำเร็จ: ' + e.message + '\n(ตรวจสอบสิทธิ์ Firestore Rules ของ collection "transformers")');
+            alert('นำเข้าไม่สำเร็จ: ' + e.message + permissionHelp(e));
             go.disabled = false;
             go.textContent = 'ลองอีกครั้ง';
         }
@@ -582,7 +603,8 @@
         return null;
     }
 
-    async function syncFromHistory() {
+    async function syncFromHistory(opts) {
+        const quiet = opts && opts.quiet;
         const m = $('tr-sync-modal');
         m.querySelector('.tr-modal-body').innerHTML = '<p class="tr-muted">กำลังอ่านประวัติการบำรุงรักษาในแอป...</p>';
         m.querySelector('.tr-modal-foot').innerHTML = `<button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('tr-sync-modal')">ปิด</button>`;
@@ -591,6 +613,7 @@
             await loadTransformers();
             const snap = await db.collection('transformer_history').get();
             const recs = snap.docs.map(d => d.data());
+            if (quiet && !recs.length) { closeModal('tr-sync-modal'); return; }
             // หาบันทึกล่าสุดของหม้อแปลงแต่ละลูก
             const latest = new Map();
             const unmatched = new Map();

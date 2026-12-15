@@ -10,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Kanit:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="transformers.css">
+    <link rel="stylesheet" href="letters.css">
 
     <!-- ===== PWA ===== -->
     <link rel="manifest" href="manifest.json">
@@ -687,6 +688,7 @@
                 <button type="button" class="tr-btn" onclick="TRUI.openImport()">📥 นำเข้า</button>
                 <button type="button" class="tr-btn" onclick="TRUI.syncFromHistory()">🕘 ดึงจากประวัติ</button>
                 <button type="button" class="tr-btn" onclick="TRUI.exportExcel()">📤 Excel</button>
+                <button type="button" class="tr-btn" onclick="TRLetters.openNoticeBulk()" title="ออกหนังสือแจ้งวาระให้ทุกรายการที่แสดงอยู่">📄 หนังสือแจ้งวาระ</button>
             </div>
         </header>
         <div class="tr-page-body">
@@ -710,6 +712,21 @@
             </div>
             <div class="tr-muted" id="tr-reg-count"></div>
             <div id="tr-reg-list"></div>
+        </div>
+    </div>
+
+    <!-- ===== 📄 LETTER PAGE — ออกหนังสือ (letters.js) ===== -->
+    <div id="letter-page" style="display: none;">
+        <header class="tr-page-head lt-bar">
+            <button type="button" class="tr-btn tr-btn-ghost" onclick="TRLetters.close()">‹ กลับ</button>
+            <h1 class="lt-title">ออกหนังสือ</h1>
+            <div class="tr-page-actions">
+                <button type="button" class="tr-btn lt-print-btn" onclick="TRLetters.printLetters()">🖨️ พิมพ์ / บันทึก PDF</button>
+            </div>
+        </header>
+        <div class="lt-body">
+            <div class="lt-editor"></div>
+            <div class="lt-preview"></div>
         </div>
     </div>
 
@@ -766,6 +783,7 @@
     <script src="script.js"></script>
     <script src="transformers-core.js"></script>
     <script src="transformers-ui.js"></script>
+    <script src="letters.js"></script>
 <div id="login-modal" class="modal-login-overlay">
     <div class="login-card">
         <div class="login-header">

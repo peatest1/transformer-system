@@ -49,13 +49,20 @@
         return `อีก ${d.daysLeft} วัน`;
     }
     function withDue(t) { t._due = C.computeDue(t); return t; }
-    function toast(msg) {
+    function toast(msg, action) {
         let el = $('tr-toast');
         if (!el) { el = document.createElement('div'); el.id = 'tr-toast'; document.body.appendChild(el); }
         el.textContent = msg;
+        el.classList.toggle('has-action', !!action);
+        if (action) {
+            const b = document.createElement('button');
+            b.type = 'button'; b.textContent = action.label;
+            b.onclick = () => { el.classList.remove('show'); action.run(); };
+            el.appendChild(b);
+        }
         el.classList.add('show');
         clearTimeout(el._t);
-        el._t = setTimeout(() => el.classList.remove('show'), 3000);
+        el._t = setTimeout(() => el.classList.remove('show'), action ? 9000 : 3000);
     }
     function stripPrivate(t) {
         const o = {};
@@ -202,7 +209,7 @@
     // 📋 หน้าทะเบียนหม้อแปลง
     // =================================================================
     function showPage(which) {
-        ['home-page', 'form-page', 'registry-page'].forEach(id => {
+        ['home-page', 'form-page', 'registry-page', 'letter-page'].forEach(id => {
             const el = $(id);
             if (el) el.style.display = id === which ? 'block' : 'none';
         });
@@ -287,7 +294,8 @@
             .filter(Boolean).join(' · ');
         return `<tr>
             <td data-label="สถานะ"><span class="tr-badge ${st.cls}">${st.icon} ${st.label}</span>
-                ${t.needsReview ? '<span class="tr-badge tr-st-review" title="' + esc((t.reviewReasons || []).join(', ')) + '">⚠️ ตรวจสอบ</span>' : ''}</td>
+                ${t.needsReview ? '<span class="tr-badge tr-st-review" title="' + esc((t.reviewReasons || []).join(', ')) + '">⚠️ ตรวจสอบ</span>' : ''}
+                ${t.noticeSentAt && (!t.lastMaintenance || t.noticeSentAt > t.lastMaintenance) ? '<span class="tr-badge tr-st-sent">📨 แจ้งแล้ว ' + thDate(t.noticeSentAt) + '</span>' : ''}</td>
             <td data-label="PEA / CA"><strong>${esc(t.peaNo || '—')}</strong><div class="tr-muted">${esc(t.ca)}</div></td>
             <td data-label="ผู้ใช้ไฟ"><div class="tr-name">${esc(t.name || '-')}</div><div class="tr-muted">${esc(sub)}</div></td>
             <td data-label="kVA">${esc(t.kva || '-')}</td>
@@ -295,6 +303,7 @@
             <td data-label="วาระถัดไป">${thDate(t._due.nextDue)}<div class="tr-muted">${esc(dueText(t._due))}</div></td>
             <td class="tr-actions">
                 <button type="button" class="tr-btn tr-btn-primary tr-btn-sm" onclick="TRUI.startMaintenance('${esc(t.id)}')">🔧 บำรุงรักษา</button>
+                <button type="button" class="tr-btn tr-btn-sm" onclick="TRLetters.openNotice('${esc(t.id)}')" title="ออกหนังสือแจ้งถึงวาระ">📄 แจ้งวาระ</button>
                 <button type="button" class="tr-btn tr-btn-sm" onclick="TRUI.openDetail('${esc(t.id)}')">รายละเอียด</button>
             </td>
         </tr>`;
@@ -344,7 +353,8 @@
             ${t.source ? `<div class="tr-muted">ที่มา: ${esc(t.source)}</div>` : ''}
             <div id="tr-detail-history" class="tr-detail-history"></div>`;
         m.querySelector('.tr-modal-foot').innerHTML = `
-            ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.startMaintenance('${esc(t.id)}')">🔧 บันทึกการบำรุงรักษา</button>`}
+            ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.startMaintenance('${esc(t.id)}')">🔧 บันทึกการบำรุงรักษา</button>
+                <button type="button" class="tr-btn" onclick="TRLetters.openNotice('${esc(t.id)}')">📄 หนังสือแจ้งวาระ</button>`}
             <button type="button" class="tr-btn" onclick="TRUI.saveDetail('${esc(t.id)}')">💾 บันทึกข้อมูล</button>
             <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('tr-detail-modal')">ปิด</button>`;
         m.classList.add('show');
@@ -362,7 +372,8 @@
             box.innerHTML = '<h4>ประวัติที่บันทึกในแอป</h4>' + (recs.length
                 ? '<ul class="tr-mini">' + recs.map(r => `<li onclick="TRUI.openRecord(${Number(r.id)})">
                     <div class="tr-mini-main"><strong>${esc((r.data && r.data['sign-date']) ? thDate(r.data['sign-date']) : r.date)}</strong>
-                    <span>${esc(r.location || '')}</span></div><div class="tr-mini-side">เปิด ›</div></li>`).join('') + '</ul>'
+                    <span>${esc(r.location || '')}${r.completionLetterAt ? ' · 📨 ออกหนังสือแล้ว ' + thDate(r.completionLetterAt) : ''}</span></div>
+                    <button type="button" class="tr-btn tr-btn-sm" onclick="event.stopPropagation();TRLetters.openCompletion(${Number(r.id)}, '${esc(peaNo)}')">📄 หนังสือแจ้งค่าใช้จ่าย</button></li>`).join('') + '</ul>'
                 : '<p class="tr-empty-sm">ยังไม่มีบันทึกในแอป</p>');
         } catch (e) {
             box.innerHTML = '';
@@ -456,7 +467,8 @@
                 lastRecordId: record.id
             });
             await saveTransformer(updated);
-            toast(`อัปเดตวาระหม้อแปลง ${t.peaNo}: ครั้งถัดไป ${thDate(updated._due.nextDue)}`);
+            toast(`อัปเดตวาระหม้อแปลง ${t.peaNo}: ครั้งถัดไป ${thDate(updated._due.nextDue)}`,
+                { label: '📄 ออกหนังสือแจ้งค่าใช้จ่าย', run: () => window.TRLetters && TRLetters.openCompletion(record.id, t.id) });
         } catch (e) {
             console.error('อัปเดตทะเบียนหม้อแปลงไม่สำเร็จ:', e);
         }
@@ -732,6 +744,8 @@
         openRegistry, openDetail, saveDetail, closeModal, startMaintenance, openImport, commitImport,
         exportExcel, renderDashboard, dashTab: setDashTab, openRecord, showPage, syncFromHistory, addUnmatched,
         addNew: () => openDetail(''),
+        // ใช้โดย letters.js
+        load: loadTransformers, find: findById, data: () => state.list, save: saveTransformer, visible: filtered,
         backHome: () => { if (typeof window.showHomePage === 'function') window.showHomePage(); else showPage('home-page'); }
     };
     window.trOnMaintenanceSaved = onMaintenanceSaved;

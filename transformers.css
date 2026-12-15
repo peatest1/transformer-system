@@ -28,42 +28,102 @@
 .tr-btn-sm { padding: 0.32rem 0.6rem; font-size: 0.8rem; }
 
 /* ---------- แดชบอร์ด ---------- */
-.tr-dashboard {
-    background: #fff; border-radius: 18px; padding: 1.2rem;
-    box-shadow: 0 4px 16px rgba(61,35,82,0.07); margin-bottom: 1.2rem;
+/* หน้าแรกเหลือเฉพาะส่วนที่จำเป็น: hero + KPI + รายการ 5 อันดับ + กราฟ */
+@media (max-width: 899px) {
+    .hs-brand-text span { display: none; }
+    .hs-topbar { padding-top: 0.7rem; padding-bottom: 0.7rem; }
 }
-.tr-dash-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.8rem; margin-bottom: 1rem; }
-.tr-dash-head h2 { font-family: var(--font-display); font-size: 1.2rem; color: var(--primary-color); margin: 0 0 0.2rem; }
-.tr-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.7rem; }
-.tr-kpi {
-    font-family: inherit; text-align: left; cursor: pointer;
-    border: 1px solid var(--border-color); border-left: 5px solid var(--accent);
-    background: #fff; border-radius: 12px; padding: 0.8rem 0.9rem;
-    display: flex; flex-direction: column; gap: 0.15rem; transition: var(--transition);
+.db-hero {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    background: linear-gradient(135deg, #3D2352 0%, #5A3878 60%, #7A4E8F 100%);
+    color: #fff; border-radius: 20px; padding: 1.2rem 1.3rem; margin-bottom: 0.9rem;
+    box-shadow: 0 12px 28px -14px rgba(61,35,82,0.6); position: relative; overflow: hidden;
 }
-.tr-kpi:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
-.tr-kpi-num { font-family: var(--font-display); font-size: 1.9rem; font-weight: 600; color: var(--accent); line-height: 1.1; }
-.tr-kpi-lbl { font-size: 0.85rem; color: var(--text-main); }
+.db-hero::after {
+    content: ''; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px;
+    border-radius: 50%; background: radial-gradient(circle, rgba(217,164,65,0.35), transparent 70%);
+}
+.db-hero-text { position: relative; z-index: 1; min-width: 0; }
+.db-hello { color: #F2C879; font-size: 0.88rem; font-weight: 600; }
+.db-hero h1 { font-family: var(--font-display); font-size: 1.35rem; margin: 0.15rem 0 0.2rem; line-height: 1.25; }
+.db-date { font-size: 0.82rem; opacity: 0.85; }
+.db-sub { font-size: 0.78rem; opacity: 0.7; margin-top: 0.15rem; }
+.db-ring {
+    --p: 0; position: relative; z-index: 1; flex-shrink: 0;
+    width: 92px; height: 92px; border-radius: 50%;
+    background: conic-gradient(#F2C879 calc(var(--p) * 1%), rgba(255,255,255,0.18) 0);
+    display: flex; align-items: center; justify-content: center;
+}
+.db-ring-in {
+    width: 72px; height: 72px; border-radius: 50%; background: #4A2C63;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
+}
+.db-ring-in strong { font-family: var(--font-display); font-size: 1.25rem; }
+.db-ring-in span { font-size: 0.62rem; opacity: 0.85; }
 
-.tr-dash-cols { display: grid; grid-template-columns: 1fr; gap: 1rem; margin-top: 1.1rem; }
-.tr-dash-col-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 0.92rem; margin-bottom: 0.3rem; color: var(--text-main); }
-.tr-dash-col-head a { font-weight: 500; font-size: 0.82rem; color: var(--copper); text-decoration: none; }
+.tr-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.65rem; margin-bottom: 0.9rem; }
+.tr-kpi {
+    font-family: inherit; text-align: left; cursor: pointer; position: relative;
+    border: 0; background: #fff; border-radius: 16px; padding: 0.85rem 0.95rem;
+    display: flex; flex-direction: column; gap: 0.1rem; transition: var(--transition);
+    box-shadow: 0 2px 10px rgba(61,35,82,0.07);
+}
+.tr-kpi::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.tr-kpi:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.tr-kpi-ic { position: absolute; right: 0.8rem; top: 0.75rem; font-size: 1.1rem; opacity: 0.85; }
+.tr-kpi-num { font-family: var(--font-display); font-size: 1.85rem; font-weight: 600; color: var(--accent); line-height: 1.1; }
+.tr-kpi-lbl { font-size: 0.82rem; color: var(--text-muted); }
+
+.db-card { background: #fff; border-radius: 18px; padding: 1rem 1.1rem; margin-bottom: 0.9rem; box-shadow: 0 2px 10px rgba(61,35,82,0.07); }
+.db-card-head h3 { font-family: var(--font-display); font-size: 1rem; color: var(--primary-color); margin: 0 0 0.6rem; }
+.db-empty { color: var(--text-muted); font-size: 0.88rem; text-align: center; padding: 1.2rem 0; margin: 0; }
+
+.db-tabs { display: flex; gap: 0.3rem; background: var(--bg-color); padding: 0.25rem; border-radius: 12px; margin-bottom: 0.5rem; }
+.db-tab {
+    flex: 1; font-family: inherit; font-size: 0.8rem; font-weight: 600; color: var(--text-muted);
+    border: 0; background: transparent; border-radius: 9px; padding: 0.5rem 0.2rem; cursor: pointer; white-space: nowrap;
+}
+.db-tab.active { background: #fff; color: var(--primary-color); box-shadow: 0 1px 4px rgba(61,35,82,0.12); }
+.db-tab-n { font-size: 0.75rem; font-weight: 700; margin-left: 0.1rem; }
+.db-pane { display: none; }
+.db-pane.active { display: block; }
+.db-pane-head { display: none; font-weight: 700; color: var(--text-main); margin-bottom: 0.3rem; }
+.db-more {
+    display: block; width: 100%; margin-top: 0.4rem; font-family: inherit; font-size: 0.85rem; font-weight: 600;
+    color: var(--copper); background: transparent; border: 0; padding: 0.5rem; cursor: pointer; border-radius: 10px;
+}
+.db-more:hover { background: var(--bg-color); }
+
+.db-mini-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.4rem; margin-bottom: 0.6rem; }
+.db-mini-stats > div { background: var(--bg-color); border-radius: 10px; padding: 0.5rem 0.6rem; display: flex; flex-direction: column; }
+.db-mini-stats span { font-size: 0.72rem; color: var(--text-muted); }
+.db-mini-stats strong { font-family: var(--font-display); font-size: 1rem; color: var(--primary-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .tr-mini { list-style: none; margin: 0; padding: 0; }
 .tr-mini li {
     display: flex; justify-content: space-between; align-items: center; gap: 0.6rem;
-    padding: 0.55rem 0.4rem; border-bottom: 1px solid var(--border-color); cursor: pointer; border-radius: 8px;
+    padding: 0.6rem 0.3rem; border-bottom: 1px solid #F3EEE4; cursor: pointer; border-radius: 8px;
 }
+.tr-mini li:last-child { border-bottom: 0; }
 .tr-mini li:hover { background: var(--bg-color); }
 .tr-mini-main { display: flex; flex-direction: column; min-width: 0; }
-.tr-mini-main strong { font-size: 0.9rem; }
-.tr-mini-main span { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-mini-main strong { font-size: 0.9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-mini-main span { font-size: 0.76rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-mini-side { font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+.tr-pill { font-size: 0.74rem; font-weight: 700; white-space: nowrap; border-radius: 999px; padding: 0.2rem 0.55rem; flex-shrink: 0; }
+.tr-pill.tr-st-overdue { background: #FCEDEA; } .tr-pill.tr-st-soon { background: #FDF1E1; }
+.tr-pill.tr-st-ok { background: #E8F4EC; } .tr-pill.tr-st-unknown { background: #F0EEF2; }
 
 @media (min-width: 900px) {
+    .db-hero { padding: 1.5rem 1.8rem; }
+    .db-hero h1 { font-size: 1.6rem; }
+    .db-ring { width: 108px; height: 108px; } .db-ring-in { width: 86px; height: 86px; }
     .tr-kpis { grid-template-columns: repeat(4, 1fr); }
-    .tr-dash-cols { grid-template-columns: repeat(3, 1fr); }
-    .tr-dashboard { padding: 1.4rem 1.5rem; }
+    /* PC: แสดง 3 รายการข้างกันแทนแท็บ */
+    .db-tabs { display: none; }
+    .db-panes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
+    .db-pane { display: block; }
+    .db-pane-head { display: block; }
 }
 
 /* ---------- สถานะ ---------- */
@@ -169,4 +229,8 @@
     max-width: 90vw; text-align: center;
 }
 #tr-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-@media print { .tr-page, .tr-modal, #tr-toast, .tr-dashboard { display: none !important; } }
+@media print { .tr-page, .tr-modal, #tr-toast { display: none !important; } }
+
+/* ตั้งค่า: เหลือเฉพาะการ์ดผู้ใช้ (สาขา/เวอร์ชันไม่จำเป็นบนหน้าแรก) */
+.hs-settings-grid .hs-settings-card:not(:first-child) { display: none; }
+@media (min-width: 900px) { .hs-settings-grid { grid-template-columns: 1fr !important; } }

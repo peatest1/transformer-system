@@ -109,9 +109,22 @@
     // =================================================================
     // 🏠 แดชบอร์ดหน้าแรก
     // =================================================================
+    const DASH_LIMIT = 5;
+    let dashTab = null;
+
+    function renderGreeting() {
+        const u = JSON.parse(localStorage.getItem('pea_current_user') || '{}');
+        const h = new Date().getHours();
+        const hi = h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
+        const el = $('db-hello'); if (el) el.textContent = u.name ? `${hi}, ${u.name}` : hi;
+        const d = $('db-today');
+        if (d) d.textContent = new Date().toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
     async function renderDashboard() {
         const box = $('tr-dashboard');
         if (!box) return;
+        renderGreeting();
         try {
             await loadTransformers();
         } catch (e) {
@@ -126,8 +139,11 @@
         set('tr-kpi-done', s.doneThisMonth.toLocaleString());
         set('tr-kpi-soon', s.dueSoon.toLocaleString());
         set('tr-kpi-overdue', s.overdue.toLocaleString());
-        set('tr-kpi-sub', `ลูกค้า ${s.byGroup.customer || 0} · แขวงทางหลวง ${s.byGroup.highway || 0}` +
-            (s.unknown ? ` · ไม่ทราบวาระ ${s.unknown}` : ''));
+        set('tr-kpi-sub', `ลูกค้า ${s.byGroup.customer || 0} · แขวงทางหลวง ${s.byGroup.highway || 0} · รอบทุก 1 ปี`);
+        const known = s.ok + s.dueSoon + s.overdue;
+        const pct = known ? Math.round((s.ok + s.dueSoon) * 100 / known) : 0;
+        const ring = $('db-ring'); if (ring) ring.style.setProperty('--p', pct);
+        set('db-ring-pct', known ? pct + '%' : '-');
 
         const body = box.querySelector('.tr-dash-body');
         if (!state.list.length) {
@@ -137,42 +153,46 @@
             </div>`;
             return;
         }
-        // รายการที่ต้องทำก่อน: ใกล้วาระก่อน (ใกล้สุดขึ้นก่อน) แล้วตามด้วยเกินวาระ (เกินน้อยสุดก่อน)
-        const soon = state.list.filter(t => t._due.status === 'dueSoon')
-            .sort((a, b) => a._due.daysLeft - b._due.daysLeft);
-        const over = state.list.filter(t => t._due.status === 'overdue')
-            .sort((a, b) => b._due.daysLeft - a._due.daysLeft);
-        const done = state.list.filter(t => C.isThisMonth(t.lastMaintenance))
-            .sort((a, b) => (b.lastMaintenance || '').localeCompare(a.lastMaintenance || ''));
+        // ใกล้วาระ: ใกล้สุดก่อน / เกินวาระ: เพิ่งเกินก่อน / ทำแล้ว: ล่าสุดก่อน
+        const panes = [
+            { key: 'dueSoon', title: 'ใกล้วาระ', icon: '⏰', cls: 'tr-st-soon', empty: 'ไม่มีหม้อแปลงที่ใกล้วาระ',
+              items: state.list.filter(t => t._due.status === 'dueSoon').sort((a, b) => a._due.daysLeft - b._due.daysLeft) },
+            { key: 'overdue', title: 'เกินวาระ', icon: '⚠️', cls: 'tr-st-overdue', empty: 'ไม่มีหม้อแปลงที่เกินวาระ',
+              items: state.list.filter(t => t._due.status === 'overdue').sort((a, b) => b._due.daysLeft - a._due.daysLeft) },
+            { key: 'doneThisMonth', title: 'ทำแล้วเดือนนี้', icon: '✅', cls: 'tr-st-ok', empty: 'เดือนนี้ยังไม่มีการบำรุงรักษา', done: true,
+              items: state.list.filter(t => C.isThisMonth(t.lastMaintenance)).sort((a, b) => (b.lastMaintenance || '').localeCompare(a.lastMaintenance || '')) }
+        ];
+        if (!dashTab) dashTab = (panes.find(p => p.items.length) || panes[0]).key;
         body.innerHTML = `
-            <div class="tr-dash-cols">
-                <div class="tr-dash-col">
-                    <div class="tr-dash-col-head"><span>🟠 ใกล้วาระ (ภายใน ${C.DUE_SOON_DAYS} วัน)</span>
-                        <a href="#" onclick="TRUI.openRegistry('dueSoon');return false;">ดูทั้งหมด ›</a></div>
-                    ${miniList(soon.slice(0, 6), 'ไม่มีหม้อแปลงที่ใกล้วาระ')}
-                </div>
-                <div class="tr-dash-col">
-                    <div class="tr-dash-col-head"><span>🔴 เกินวาระ</span>
-                        <a href="#" onclick="TRUI.openRegistry('overdue');return false;">ดูทั้งหมด ›</a></div>
-                    ${miniList(over.slice(0, 6), 'ไม่มีหม้อแปลงที่เกินวาระ')}
-                </div>
-                <div class="tr-dash-col">
-                    <div class="tr-dash-col-head"><span>✅ บำรุงรักษาแล้วเดือนนี้</span>
-                        <a href="#" onclick="TRUI.openRegistry('doneThisMonth');return false;">ดูทั้งหมด ›</a></div>
-                    ${miniList(done.slice(0, 6), 'เดือนนี้ยังไม่มีการบำรุงรักษา', true)}
-                </div>
+            <div class="db-tabs" role="tablist">
+                ${panes.map(p => `<button type="button" role="tab" class="db-tab ${p.key === dashTab ? 'active' : ''}"
+                    onclick="TRUI.dashTab('${p.key}')">${p.icon} ${p.title} <span class="db-tab-n ${p.cls}">${p.items.length}</span></button>`).join('')}
+            </div>
+            <div class="db-panes">
+                ${panes.map(p => `<div class="db-pane ${p.key === dashTab ? 'active' : ''}" data-pane="${p.key}">
+                    <div class="db-pane-head">${p.icon} ${p.title} <span class="db-tab-n ${p.cls}">${p.items.length}</span></div>
+                    ${miniList(p.items.slice(0, DASH_LIMIT), p.empty, p.done)}
+                    ${p.items.length ? `<button type="button" class="db-more" onclick="TRUI.openRegistry('${p.key}')">
+                        ดูทั้งหมด ${p.items.length.toLocaleString()} รายการ ›</button>` : ''}
+                </div>`).join('')}
             </div>`;
     }
 
+    function setDashTab(key) {
+        dashTab = key;
+        document.querySelectorAll('#tr-dashboard .db-tab').forEach((b, i) => b.classList.toggle('active', b.getAttribute('onclick').includes(`'${key}'`)));
+        document.querySelectorAll('#tr-dashboard .db-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === key));
+    }
+
     function miniList(items, emptyText, showDone) {
-        if (!items.length) return `<p class="tr-empty-sm">${emptyText}</p>`;
+        if (!items.length) return `<p class="db-empty">${emptyText}</p>`;
         return '<ul class="tr-mini">' + items.map(t => `
             <li onclick="TRUI.openDetail('${esc(t.id)}')">
                 <div class="tr-mini-main">
-                    <strong>${esc(t.peaNo || 'ไม่มีเลข PEA')}</strong>
-                    <span>${esc(t.name || t.location)}</span>
+                    <strong>${esc(t.name || t.location || 'ไม่ระบุชื่อ')}</strong>
+                    <span>PEA ${esc(t.peaNo || '—')}${t.kva ? ' · ' + esc(t.kva) + ' kVA' : ''}${t.location && t.location !== t.name ? ' · ' + esc(t.location) : ''}</span>
                 </div>
-                <div class="tr-mini-side ${showDone ? 'tr-st-ok' : STATUS[t._due.status].cls}">
+                <div class="tr-pill ${showDone ? 'tr-st-ok' : STATUS[t._due.status].cls}">
                     ${showDone ? thDate(t.lastMaintenance) : esc(dueText(t._due))}
                 </div>
             </li>`).join('') + '</ul>';
@@ -710,7 +730,7 @@
 
     window.TRUI = {
         openRegistry, openDetail, saveDetail, closeModal, startMaintenance, openImport, commitImport,
-        exportExcel, renderDashboard, openRecord, showPage, syncFromHistory, addUnmatched,
+        exportExcel, renderDashboard, dashTab: setDashTab, openRecord, showPage, syncFromHistory, addUnmatched,
         addNew: () => openDetail(''),
         backHome: () => { if (typeof window.showHomePage === 'function') window.showHomePage(); else showPage('home-page'); }
     };

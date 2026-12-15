@@ -95,92 +95,44 @@
         <!-- ===== MAIN CONTENT ===== -->
         <div class="hs-main">
 
-            <!-- ===== 📊 แดชบอร์ดแผนบำรุงรักษา (transformers-ui.js) ===== -->
-            <section id="tr-dashboard" class="tr-dashboard">
-                <div class="tr-dash-head">
-                    <div>
-                        <h2>📊 แผนบำรุงรักษาหม้อแปลง</h2>
-                        <div class="tr-muted" id="tr-kpi-sub">รอบบำรุงรักษาทุก 1 ปี</div>
-                    </div>
-                    <button type="button" class="tr-btn" onclick="TRUI.openRegistry('all')">📋 ทะเบียนหม้อแปลง ›</button>
+            <!-- ===== 📊 แดชบอร์ด (transformers-ui.js) — เฉพาะสิ่งที่จำเป็น ===== -->
+            <section class="db-hero">
+                <div class="db-hero-text">
+                    <div class="db-hello" id="db-hello">สวัสดี</div>
+                    <h1>แผนบำรุงรักษาหม้อแปลง</h1>
+                    <div class="db-date" id="db-today"></div>
+                    <div class="db-sub" id="tr-kpi-sub">รอบบำรุงรักษาทุก 1 ปี</div>
                 </div>
-                <div class="tr-kpis">
-                    <button type="button" class="tr-kpi" style="--accent:#3D2352;" onclick="TRUI.openRegistry('all')">
-                        <span class="tr-kpi-num" id="tr-kpi-total">-</span><span class="tr-kpi-lbl">หม้อแปลงทั้งหมด</span></button>
-                    <button type="button" class="tr-kpi" style="--accent:#3E8E5C;" onclick="TRUI.openRegistry('doneThisMonth')">
-                        <span class="tr-kpi-num" id="tr-kpi-done">-</span><span class="tr-kpi-lbl">บำรุงรักษาแล้วเดือนนี้</span></button>
-                    <button type="button" class="tr-kpi" style="--accent:#D98A2B;" onclick="TRUI.openRegistry('dueSoon')">
-                        <span class="tr-kpi-num" id="tr-kpi-soon">-</span><span class="tr-kpi-lbl">ใกล้วาระ (30 วัน)</span></button>
-                    <button type="button" class="tr-kpi" style="--accent:#B23B3B;" onclick="TRUI.openRegistry('overdue')">
-                        <span class="tr-kpi-num" id="tr-kpi-overdue">-</span><span class="tr-kpi-lbl">เกินวาระ</span></button>
+                <div class="db-ring" id="db-ring" style="--p:0">
+                    <div class="db-ring-in"><strong id="db-ring-pct">-</strong><span>ไม่เกินวาระ</span></div>
                 </div>
+            </section>
+
+            <div class="tr-kpis">
+                <button type="button" class="tr-kpi" style="--accent:#3D2352;" onclick="TRUI.openRegistry('all')">
+                    <span class="tr-kpi-ic">🔌</span><span class="tr-kpi-num" id="tr-kpi-total">-</span><span class="tr-kpi-lbl">หม้อแปลงทั้งหมด</span></button>
+                <button type="button" class="tr-kpi" style="--accent:#3E8E5C;" onclick="TRUI.openRegistry('doneThisMonth')">
+                    <span class="tr-kpi-ic">✅</span><span class="tr-kpi-num" id="tr-kpi-done">-</span><span class="tr-kpi-lbl">ทำแล้วเดือนนี้</span></button>
+                <button type="button" class="tr-kpi" style="--accent:#D98A2B;" onclick="TRUI.openRegistry('dueSoon')">
+                    <span class="tr-kpi-ic">⏰</span><span class="tr-kpi-num" id="tr-kpi-soon">-</span><span class="tr-kpi-lbl">ใกล้วาระ (30 วัน)</span></button>
+                <button type="button" class="tr-kpi" style="--accent:#B23B3B;" onclick="TRUI.openRegistry('overdue')">
+                    <span class="tr-kpi-ic">⚠️</span><span class="tr-kpi-num" id="tr-kpi-overdue">-</span><span class="tr-kpi-lbl">เกินวาระ</span></button>
+            </div>
+
+            <section class="db-card" id="tr-dashboard">
                 <div class="tr-dash-body"><p class="tr-empty-sm">กำลังโหลด...</p></div>
             </section>
 
-            <!-- HERO + QUICK PANEL -->
-            <div class="hs-top-grid">
-                <!-- การ์ด hero: บันทึกล่าสุด (เหมือนการ์ดบิล/สมาชิกของ PEA Smart Plus) -->
-                <div class="hs-hero">
-                    <div class="hs-hero-row">
-                        <span class="hs-hero-tag">👋 ยินดีต้อนรับ</span>
-                    </div>
-                    <div class="hs-hero-main" id="stats-latest">-</div>
-                    <div class="hs-hero-sub">ระบบบันทึกผลการบำรุงรักษาหม้อแปลง กฟส.เบตง</div>
-                    <div class="hs-hero-row hs-hero-bottom">
-                        <span class="hs-hero-pill">📍 บันทึกล่าสุด</span>
-                    </div>
+            <section class="db-card">
+                <div class="db-card-head">
+                    <h3>📈 บันทึกการบำรุงรักษา 6 เดือนล่าสุด</h3>
                 </div>
-
-                <!-- แผงลัด: แสดงเป็นกริดไอคอนบนมือถือ / เป็นแถวรายการบน PC -->
-                <div class="hs-quickgrid">
-                    <button type="button" class="hs-quick-tile emph" onclick="newRecordClick()">
-                        <span class="hs-quick-ic">📝</span>
-                        <span class="hs-quick-label">บันทึกข้อมูลใหม่</span>
-                    </button>
-                    <button type="button" class="hs-quick-tile" onclick="TRUI.openRegistry('all')">
-                        <span class="hs-quick-ic">📋</span>
-                        <span class="hs-quick-label">ทะเบียนหม้อแปลง</span>
-                    </button>
-                    <button type="button" class="hs-quick-tile" onclick="showHistory()">
-                        <span class="hs-quick-ic">🕘</span>
-                        <span class="hs-quick-label">ประวัติ</span>
-                    </button>
-                    <button type="button" class="hs-quick-tile" onclick="document.getElementById('hs-settings-panel').scrollIntoView({behavior:'smooth'})">
-                        <span class="hs-quick-ic">⚙️</span>
-                        <span class="hs-quick-label">ตั้งค่า</span>
-                    </button>
+                <div class="db-mini-stats">
+                    <div><span>บันทึกทั้งหมด</span><strong id="stats-total">-</strong></div>
+                    <div><span>ค่าบำรุงรักษารวม</span><strong id="stats-maintenance">-</strong></div>
                 </div>
-            </div>
-
-            <!-- STAT TILES -->
-            <div class="hs-stats-grid">
-                <div class="hs-stat-tile" style="--accent:#3D2352;">
-                    <div class="hs-stat-num" id="stats-total">-</div>
-                    <div class="hs-stat-lbl">📊 ทั้งหมด Record</div>
-                </div>
-                <div class="hs-stat-tile" style="--accent:#D9A441;">
-                    <div class="hs-stat-num" id="stats-month">-</div>
-                    <div class="hs-stat-lbl">📅 เดือนนี้</div>
-                </div>
-                <div class="hs-stat-tile" style="--accent:#C97B3D;">
-                    <div class="hs-stat-num" id="stats-maintenance">-</div>
-                    <div class="hs-stat-lbl">💰 ค่าบำรุงรักษารวม</div>
-                </div>
-            </div>
-
-            <!-- CHART + RECENT -->
-            <div class="hs-panels-grid">
-                <div class="hs-panel">
-                    <h3>📈 สถิติการบำรุงรักษา</h3>
-                    <canvas id="stats-chart" style="max-height: 250px;"></canvas>
-                </div>
-                <div class="hs-panel">
-                    <h3>⭐ บันทึกล่าสุด</h3>
-                    <div id="recent-records" class="hs-recent-list">
-                        <p style="text-align: center; margin: 1rem 0;">loading...</p>
-                    </div>
-                </div>
-            </div>
+                <canvas id="stats-chart" style="max-height: 220px;"></canvas>
+            </section>
 
             <!-- SETTINGS -->
             <div class="hs-panel hs-settings" id="hs-settings-panel">
@@ -220,11 +172,11 @@
                 <span class="hs-bn-ic">📋</span><span>ทะเบียน</span>
             </button>
             <div class="hs-bn-spacer"></div>
+            <button type="button" class="hs-bn-item" onclick="showHistory()">
+                <span class="hs-bn-ic">🕘</span><span>ประวัติ</span>
+            </button>
             <button type="button" class="hs-bn-item" onclick="document.getElementById('hs-settings-panel').scrollIntoView({behavior:'smooth'})">
                 <span class="hs-bn-ic">⚙️</span><span>ตั้งค่า</span>
-            </button>
-            <button type="button" class="hs-bn-item" onclick="logout()">
-                <span class="hs-bn-ic">🚪</span><span>ออก</span>
             </button>
         </nav>
         <button type="button" class="hs-fab" onclick="newRecordClick()" title="บันทึกข้อมูลใหม่" aria-label="บันทึกข้อมูลใหม่">＋</button>

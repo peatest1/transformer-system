@@ -1,0 +1,595 @@
+// =====================================================================
+// ทะเบียนหม้อแปลง + แดชบอร์ดแผนบำรุงรักษา (หน้าจอ + Firestore)
+// ต้องโหลดหลัง firebase-config.js, transformers-core.js และ script.js
+// ข้อมูลอยู่ใน Firestore collection "transformers" (doc id = เลข PEA)
+// =====================================================================
+(function () {
+    'use strict';
+
+    const COLLECTION = 'transformers';
+    const SHEETJS_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    const C = window.TRCore;
+
+    const STATUS = {
+        overdue:  { label: 'เกินวาระ',     icon: '🔴', cls: 'tr-st-overdue' },
+        dueSoon:  { label: 'ใกล้วาระ',      icon: '🟠', cls: 'tr-st-soon' },
+        ok:       { label: 'ยังไม่ถึงวาระ', icon: '🟢', cls: 'tr-st-ok' },
+        unknown:  { label: 'ไม่ทราบวาระ',  icon: '⚪', cls: 'tr-st-unknown' },
+        inactive: { label: 'เลิกใช้งาน',    icon: '⚫', cls: 'tr-st-inactive' }
+    };
+
+    const state = {
+        list: [],            // หม้อแปลงทั้งหมด (พร้อม _due)
+        loaded: false,
+        loading: null,
+        filter: 'all',       // all | overdue | dueSoon | ok | unknown | inactive | doneThisMonth | review
+        group: 'all',
+        query: '',
+        pendingImport: null,
+        currentId: null      // หม้อแปลงที่กำลังกรอกฟอร์มบำรุงรักษา
+    };
+
+    // ---------- ตัวช่วย ----------
+    const $ = id => document.getElementById(id);
+    function esc(s) {
+        return String(s === null || s === undefined ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    const TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    function thDate(iso) {
+        if (!iso) return '-';
+        const [y, m, d] = iso.split('-').map(Number);
+        return `${d} ${TH_MON[m - 1]} ${y + 543}`;
+    }
+    function dueText(d) {
+        if (d.daysLeft === null || d.daysLeft === undefined) return '';
+        if (d.daysLeft < 0) return `เกิน ${-d.daysLeft} วัน`;
+        if (d.daysLeft === 0) return 'ครบวันนี้';
+        return `อีก ${d.daysLeft} วัน`;
+    }
+    function withDue(t) { t._due = C.computeDue(t); return t; }
+    function toast(msg) {
+        let el = $('tr-toast');
+        if (!el) { el = document.createElement('div'); el.id = 'tr-toast'; document.body.appendChild(el); }
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove('show'), 3000);
+    }
+    function stripPrivate(t) {
+        const o = {};
+        Object.keys(t).forEach(k => { if (k[0] !== '_') o[k] = t[k]; });
+        return o;
+    }
+
+    // ---------- Firestore ----------
+    async function loadTransformers(force) {
+        if (state.loaded && !force) return state.list;
+        if (state.loading && !force) return state.loading;
+        state.loading = (async () => {
+            if (typeof db === 'undefined' || !db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
+            const snap = await db.collection(COLLECTION).get();
+            state.list = snap.docs.map(d => withDue(Object.assign({ id: d.id }, d.data())));
+            state.loaded = true;
+            return state.list;
+        })();
+        try { return await state.loading; } finally { state.loading = null; }
+    }
+    function findById(id) { return state.list.find(t => t.id === id); }
+
+    async function saveTransformer(t) {
+        const data = stripPrivate(t);
+        data.updatedAt = Date.now();
+        await db.collection(COLLECTION).doc(t.id).set(data, { merge: true });
+        const i = state.list.findIndex(x => x.id === t.id);
+        withDue(t);
+        if (i >= 0) state.list[i] = t; else state.list.push(t);
+    }
+
+    // =================================================================
+    // 🏠 แดชบอร์ดหน้าแรก
+    // =================================================================
+    async function renderDashboard() {
+        const box = $('tr-dashboard');
+        if (!box) return;
+        try {
+            await loadTransformers();
+        } catch (e) {
+            console.error(e);
+            box.querySelector('.tr-dash-body').innerHTML =
+                `<p class="tr-empty">โหลดทะเบียนหม้อแปลงไม่สำเร็จ: ${esc(e.message)}</p>`;
+            return;
+        }
+        const s = C.summarize(state.list);
+        const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+        set('tr-kpi-total', s.active.toLocaleString());
+        set('tr-kpi-done', s.doneThisMonth.toLocaleString());
+        set('tr-kpi-soon', s.dueSoon.toLocaleString());
+        set('tr-kpi-overdue', s.overdue.toLocaleString());
+        set('tr-kpi-sub', `ลูกค้า ${s.byGroup.customer || 0} · แขวงทางหลวง ${s.byGroup.highway || 0}` +
+            (s.unknown ? ` · ไม่ทราบวาระ ${s.unknown}` : ''));
+
+        const body = box.querySelector('.tr-dash-body');
+        if (!state.list.length) {
+            body.innerHTML = `<div class="tr-empty">
+                ยังไม่มีข้อมูลหม้อแปลงในระบบ<br>
+                <button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.openImport()">📥 นำเข้าข้อมูลจาก Google Sheets</button>
+            </div>`;
+            return;
+        }
+        // รายการที่ต้องทำก่อน: ใกล้วาระก่อน (ใกล้สุดขึ้นก่อน) แล้วตามด้วยเกินวาระ (เกินน้อยสุดก่อน)
+        const soon = state.list.filter(t => t._due.status === 'dueSoon')
+            .sort((a, b) => a._due.daysLeft - b._due.daysLeft);
+        const over = state.list.filter(t => t._due.status === 'overdue')
+            .sort((a, b) => b._due.daysLeft - a._due.daysLeft);
+        const done = state.list.filter(t => C.isThisMonth(t.lastMaintenance))
+            .sort((a, b) => (b.lastMaintenance || '').localeCompare(a.lastMaintenance || ''));
+        body.innerHTML = `
+            <div class="tr-dash-cols">
+                <div class="tr-dash-col">
+                    <div class="tr-dash-col-head"><span>🟠 ใกล้วาระ (ภายใน ${C.DUE_SOON_DAYS} วัน)</span>
+                        <a href="#" onclick="TRUI.openRegistry('dueSoon');return false;">ดูทั้งหมด ›</a></div>
+                    ${miniList(soon.slice(0, 6), 'ไม่มีหม้อแปลงที่ใกล้วาระ')}
+                </div>
+                <div class="tr-dash-col">
+                    <div class="tr-dash-col-head"><span>🔴 เกินวาระ</span>
+                        <a href="#" onclick="TRUI.openRegistry('overdue');return false;">ดูทั้งหมด ›</a></div>
+                    ${miniList(over.slice(0, 6), 'ไม่มีหม้อแปลงที่เกินวาระ')}
+                </div>
+                <div class="tr-dash-col">
+                    <div class="tr-dash-col-head"><span>✅ บำรุงรักษาแล้วเดือนนี้</span>
+                        <a href="#" onclick="TRUI.openRegistry('doneThisMonth');return false;">ดูทั้งหมด ›</a></div>
+                    ${miniList(done.slice(0, 6), 'เดือนนี้ยังไม่มีการบำรุงรักษา', true)}
+                </div>
+            </div>`;
+    }
+
+    function miniList(items, emptyText, showDone) {
+        if (!items.length) return `<p class="tr-empty-sm">${emptyText}</p>`;
+        return '<ul class="tr-mini">' + items.map(t => `
+            <li onclick="TRUI.openDetail('${esc(t.id)}')">
+                <div class="tr-mini-main">
+                    <strong>${esc(t.peaNo || 'ไม่มีเลข PEA')}</strong>
+                    <span>${esc(t.name || t.location)}</span>
+                </div>
+                <div class="tr-mini-side ${showDone ? 'tr-st-ok' : STATUS[t._due.status].cls}">
+                    ${showDone ? thDate(t.lastMaintenance) : esc(dueText(t._due))}
+                </div>
+            </li>`).join('') + '</ul>';
+    }
+
+    // =================================================================
+    // 📋 หน้าทะเบียนหม้อแปลง
+    // =================================================================
+    function showPage(which) {
+        ['home-page', 'form-page', 'registry-page'].forEach(id => {
+            const el = $(id);
+            if (el) el.style.display = id === which ? 'block' : 'none';
+        });
+        window.scrollTo(0, 0);
+    }
+
+    async function openRegistry(filter) {
+        if (filter) state.filter = filter;
+        showPage('registry-page');
+        syncFilterUI();
+        $('tr-reg-list').innerHTML = '<p class="tr-empty">กำลังโหลด...</p>';
+        try {
+            await loadTransformers();
+            renderRegistry();
+        } catch (e) {
+            $('tr-reg-list').innerHTML = `<p class="tr-empty">โหลดข้อมูลไม่สำเร็จ: ${esc(e.message)}</p>`;
+        }
+    }
+
+    function syncFilterUI() {
+        document.querySelectorAll('#registry-page .tr-chip').forEach(b => {
+            b.classList.toggle('active', b.dataset.filter === state.filter);
+        });
+        const g = $('tr-reg-group'); if (g) g.value = state.group;
+        const q = $('tr-reg-search'); if (q && q.value !== state.query) q.value = state.query;
+    }
+
+    function filtered() {
+        const q = state.query.trim().toLowerCase();
+        return state.list.filter(t => {
+            if (state.group !== 'all' && t.group !== state.group) return false;
+            const st = t._due.status;
+            switch (state.filter) {
+                case 'all': if (st === 'inactive') return false; break;
+                case 'doneThisMonth': if (!C.isThisMonth(t.lastMaintenance)) return false; break;
+                case 'review': if (!t.needsReview) return false; break;
+                default: if (st !== state.filter) return false;
+            }
+            if (!q) return true;
+            return [t.peaNo, t.ca, t.name, t.location, t.meterNo, t.phone, t.businessType, t.subGroup]
+                .some(v => v && String(v).toLowerCase().includes(q));
+        }).sort((a, b) => {
+            const ka = a._due.nextDue || '9999', kb = b._due.nextDue || '9999';
+            return ka.localeCompare(kb) || (a.peaNo || '').localeCompare(b.peaNo || '');
+        });
+    }
+
+    function renderRegistry() {
+        const items = filtered();
+        const counts = C.summarize(state.list);
+        const setCount = (f, n) => {
+            const el = document.querySelector(`#registry-page .tr-chip[data-filter="${f}"] .tr-chip-n`);
+            if (el) el.textContent = n;
+        };
+        setCount('all', counts.active); setCount('overdue', counts.overdue); setCount('dueSoon', counts.dueSoon);
+        setCount('ok', counts.ok); setCount('unknown', counts.unknown); setCount('doneThisMonth', counts.doneThisMonth);
+        setCount('review', counts.needsReview); setCount('inactive', counts.inactive);
+        $('tr-reg-count').textContent = `แสดง ${items.length.toLocaleString()} จาก ${state.list.length.toLocaleString()} ลูก`;
+
+        const list = $('tr-reg-list');
+        if (!state.list.length) {
+            list.innerHTML = `<div class="tr-empty">ยังไม่มีข้อมูลหม้อแปลง —
+                <button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.openImport()">📥 นำเข้าข้อมูล</button></div>`;
+            return;
+        }
+        if (!items.length) { list.innerHTML = '<p class="tr-empty">ไม่พบรายการที่ตรงกับเงื่อนไข</p>'; return; }
+        const LIMIT = 300;
+        list.innerHTML = `
+            <table class="tr-table">
+                <thead><tr>
+                    <th>สถานะ</th><th>PEA / CA</th><th>ผู้ใช้ไฟ / สถานที่</th><th>kVA</th>
+                    <th>บำรุงรักษาล่าสุด</th><th>วาระถัดไป</th><th></th>
+                </tr></thead>
+                <tbody>${items.slice(0, LIMIT).map(rowHtml).join('')}</tbody>
+            </table>
+            ${items.length > LIMIT ? `<p class="tr-empty-sm">แสดง ${LIMIT} รายการแรก — พิมพ์ค้นหาเพื่อกรองเพิ่ม</p>` : ''}`;
+    }
+
+    function rowHtml(t) {
+        const st = STATUS[t._due.status];
+        const sub = [t.location && t.location !== t.name ? t.location : '', t.businessType, t.subGroup]
+            .filter(Boolean).join(' · ');
+        return `<tr>
+            <td data-label="สถานะ"><span class="tr-badge ${st.cls}">${st.icon} ${st.label}</span>
+                ${t.needsReview ? '<span class="tr-badge tr-st-review" title="' + esc((t.reviewReasons || []).join(', ')) + '">⚠️ ตรวจสอบ</span>' : ''}</td>
+            <td data-label="PEA / CA"><strong>${esc(t.peaNo || '—')}</strong><div class="tr-muted">${esc(t.ca)}</div></td>
+            <td data-label="ผู้ใช้ไฟ"><div class="tr-name">${esc(t.name || '-')}</div><div class="tr-muted">${esc(sub)}</div></td>
+            <td data-label="kVA">${esc(t.kva || '-')}</td>
+            <td data-label="บำรุงล่าสุด">${thDate(t.lastMaintenance)}</td>
+            <td data-label="วาระถัดไป">${thDate(t._due.nextDue)}<div class="tr-muted">${esc(dueText(t._due))}</div></td>
+            <td class="tr-actions">
+                <button type="button" class="tr-btn tr-btn-primary tr-btn-sm" onclick="TRUI.startMaintenance('${esc(t.id)}')">🔧 บำรุงรักษา</button>
+                <button type="button" class="tr-btn tr-btn-sm" onclick="TRUI.openDetail('${esc(t.id)}')">รายละเอียด</button>
+            </td>
+        </tr>`;
+    }
+
+    // =================================================================
+    // 🔍 รายละเอียด / แก้ไขหม้อแปลง
+    // =================================================================
+    const EDIT_FIELDS = [
+        ['peaNo', 'เลข PEA หม้อแปลง'], ['ca', 'CA'], ['phone', 'เบอร์โทร / ผู้ติดต่อ'], ['name', 'ชื่อผู้ใช้ไฟ'],
+        ['location', 'สถานที่ติดตั้ง'], ['branch', 'กฟฟ.'], ['kva', 'ขนาด (kVA)', 'number'],
+        ['businessType', 'ประเภทกิจการ'], ['trType', 'ชนิดหม้อแปลง'], ['meterNo', 'PEA METER'],
+        ['installYear', 'ปีที่ติดตั้ง (พ.ศ.)', 'beYear'], ['installDate', 'วันที่ติดตั้ง', 'date'],
+        ['lastMaintenance', 'บำรุงรักษาล่าสุด', 'date'], ['customerStatus', 'สถานะการติดต่อ'], ['notes', 'หมายเหตุ']
+    ];
+
+    async function openDetail(id) {
+        await loadTransformers();
+        const isNew = !id;
+        const t = isNew ? { id: '', group: 'customer', active: true } : findById(id);
+        if (!t) return;
+        const d = isNew ? { status: 'unknown' } : t._due;
+        const m = $('tr-detail-modal');
+        m.querySelector('.tr-modal-title').textContent = isNew ? 'เพิ่มหม้อแปลง' : `หม้อแปลง ${t.peaNo || t.id}`;
+        m.querySelector('.tr-modal-body').innerHTML = `
+            ${isNew ? '' : `<div class="tr-detail-status">
+                <span class="tr-badge ${STATUS[d.status].cls}">${STATUS[d.status].icon} ${STATUS[d.status].label}</span>
+                <span>วาระถัดไป: <strong>${thDate(d.nextDue)}</strong> ${esc(dueText(d))}</span>
+                <span class="tr-muted">(คิดจาก${esc(d.basis)})</span>
+            </div>`}
+            ${t.needsReview ? `<div class="tr-warn">⚠️ ข้อมูลจากชีตต้องตรวจสอบ: ${esc((t.reviewReasons || []).join(', '))}</div>` : ''}
+            <form id="tr-edit-form" class="tr-edit-grid">
+                <label>กลุ่ม
+                    <select name="group">${Object.keys(C.GROUPS).map(g =>
+                        `<option value="${g}" ${t.group === g ? 'selected' : ''}>${C.GROUPS[g]}</option>`).join('')}</select>
+                </label>
+                ${EDIT_FIELDS.map(([k, label, type]) => `
+                    <label class="${k === 'name' || k === 'location' || k === 'notes' ? 'span-2' : ''}">${label}
+                        <input name="${k}" type="${type === 'beYear' ? 'number' : (type || 'text')}" value="${esc(
+                            t[k] === null || t[k] === undefined || t[k] === '' ? '' : (type === 'beYear' ? Number(t[k]) + 543 : t[k]))}">
+                    </label>`).join('')}
+                <label class="tr-check span-2"><input type="checkbox" name="active" ${t.active !== false ? 'checked' : ''}> ใช้งานอยู่ (นำไปคิดวาระ)</label>
+                ${t.needsReview ? '<label class="tr-check span-2"><input type="checkbox" name="reviewed"> ตรวจสอบข้อมูลแล้ว (เอาเครื่องหมาย ⚠️ ออก)</label>' : ''}
+            </form>
+            ${t.relatedCAs && t.relatedCAs.length ? `<div class="tr-muted">CA ที่ใช้หม้อแปลงร่วม: ${t.relatedCAs.map(r => esc(r.ca + ' ' + r.name)).join(', ')}</div>` : ''}
+            ${t.source ? `<div class="tr-muted">ที่มา: ${esc(t.source)}</div>` : ''}
+            <div id="tr-detail-history" class="tr-detail-history"></div>`;
+        m.querySelector('.tr-modal-foot').innerHTML = `
+            ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.startMaintenance('${esc(t.id)}')">🔧 บันทึกการบำรุงรักษา</button>`}
+            <button type="button" class="tr-btn" onclick="TRUI.saveDetail('${esc(t.id)}')">💾 บันทึกข้อมูล</button>
+            <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('tr-detail-modal')">ปิด</button>`;
+        m.classList.add('show');
+        if (!isNew && t.peaNo) loadRecordHistory(t.peaNo);
+    }
+
+    async function loadRecordHistory(peaNo) {
+        const box = $('tr-detail-history');
+        if (!box || typeof db === 'undefined' || !db) return;
+        box.innerHTML = '<div class="tr-muted">กำลังโหลดประวัติการบำรุงรักษา...</div>';
+        try {
+            const snap = await db.collection('transformer_history').where('peaId', '==', peaNo).get();
+            const recs = snap.docs.map(d => d.data()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            box.innerHTML = '<h4>ประวัติที่บันทึกในแอป</h4>' + (recs.length
+                ? '<ul class="tr-mini">' + recs.map(r => `<li onclick="TRUI.openRecord(${Number(r.id)})">
+                    <div class="tr-mini-main"><strong>${esc((r.data && r.data['sign-date']) ? thDate(r.data['sign-date']) : r.date)}</strong>
+                    <span>${esc(r.location || '')}</span></div><div class="tr-mini-side">เปิด ›</div></li>`).join('') + '</ul>'
+                : '<p class="tr-empty-sm">ยังไม่มีบันทึกในแอป</p>');
+        } catch (e) {
+            box.innerHTML = '';
+        }
+    }
+
+    function openRecord(id) {
+        closeModal('tr-detail-modal');
+        if (typeof window.loadHistoryRecord === 'function') window.loadHistoryRecord(id);
+        else if (typeof loadHistoryRecord === 'function') loadHistoryRecord(id); // eslint-disable-line no-undef
+    }
+
+    async function saveDetail(id) {
+        const form = $('tr-edit-form');
+        const fd = new FormData(form);
+        const isNew = !id;
+        const t = isNew ? { group: 'customer', reviewReasons: [], needsReview: false } : Object.assign({}, findById(id));
+        EDIT_FIELDS.forEach(([k, , type]) => {
+            let v = (fd.get(k) || '').toString().trim();
+            if (type === 'number') v = v === '' ? null : Number(v);
+            if (type === 'beYear') v = v === '' ? null : (Number(v) > 2400 ? Number(v) - 543 : Number(v));
+            if (type === 'date') v = v || null;
+            t[k] = v;
+        });
+        t.group = fd.get('group');
+        t.active = !!fd.get('active');
+        if (fd.get('reviewed')) { t.needsReview = false; t.reviewReasons = []; t.reviewedAt = Date.now(); }
+        const pea = C.normalizePea(t.peaNo);
+        if (t.peaNo && pea) t.peaNo = pea;
+        if (isNew) {
+            if (!t.peaNo) { alert('กรุณากรอกเลข PEA หม้อแปลง'); return; }
+            if (findById(t.peaNo)) { alert('มีหม้อแปลงเลข PEA นี้อยู่แล้ว'); return; }
+            t.id = t.peaNo;
+            t.source = 'เพิ่มในแอป';
+            t.createdAt = Date.now();
+        }
+        try {
+            await saveTransformer(t);
+            toast('บันทึกข้อมูลหม้อแปลงแล้ว');
+            closeModal('tr-detail-modal');
+            refreshViews();
+        } catch (e) {
+            alert('บันทึกไม่สำเร็จ: ' + e.message);
+        }
+    }
+
+    function closeModal(id) { const m = $(id); if (m) m.classList.remove('show'); }
+
+    function refreshViews() {
+        if ($('registry-page') && $('registry-page').style.display === 'block') renderRegistry();
+        renderDashboard();
+    }
+
+    // =================================================================
+    // 🔧 เชื่อมกับฟอร์มบันทึกการบำรุงรักษาเดิม
+    // =================================================================
+    function setField(id, value) {
+        const el = $(id);
+        if (el && value !== null && value !== undefined && value !== '') el.value = value;
+    }
+
+    async function startMaintenance(id) {
+        await loadTransformers();
+        const t = findById(id);
+        if (!t) return;
+        closeModal('tr-detail-modal');
+        if (typeof window.newRecordClick === 'function') window.newRecordClick();
+        const reg = $('registry-page'); if (reg) reg.style.display = 'none';
+        state.currentId = t.id;
+        setField('location', t.location && t.name && !t.location.includes(t.name) ? `${t.name} (${t.location})` : (t.location || t.name));
+        setField('trans-id', t.peaNo);
+        setField('pea-branch', t.branch);
+        setField('size-kva', t.kva);
+        setField('last-maintenance', t.lastMaintenance);
+        const sd = $('sign-date'); if (sd && !sd.value) sd.value = C.todayISO();
+        toast(`เติมข้อมูลหม้อแปลง ${t.peaNo} ให้แล้ว`);
+    }
+
+    // เรียกจาก saveToHistory() ใน script.js หลังบันทึกขึ้น Firestore สำเร็จ
+    async function onMaintenanceSaved(record) {
+        try {
+            const data = record.data || {};
+            const pea = C.normalizePea(record.peaId || data['trans-id']);
+            await loadTransformers();
+            let t = (state.currentId && findById(state.currentId)) || (pea && findById(pea));
+            state.currentId = null;
+            if (!t) return;    // หม้อแปลงไม่อยู่ในทะเบียน — ไม่ต้องทำอะไร
+            const doneDate = data['sign-date'] || C.todayISO();
+            const updated = Object.assign({}, t, {
+                lastMaintenance: C.maxIso(t.lastMaintenance, doneDate),
+                lastRecordId: record.id
+            });
+            await saveTransformer(updated);
+            toast(`อัปเดตวาระหม้อแปลง ${t.peaNo}: ครั้งถัดไป ${thDate(updated._due.nextDue)}`);
+        } catch (e) {
+            console.error('อัปเดตทะเบียนหม้อแปลงไม่สำเร็จ:', e);
+        }
+    }
+
+    // =================================================================
+    // 📥 นำเข้าจาก Excel (ดาวน์โหลดจาก Google Sheets)
+    // =================================================================
+    function loadSheetJS() {
+        if (window.XLSX) return Promise.resolve(window.XLSX);
+        return new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = SHEETJS_URL;
+            s.onload = () => resolve(window.XLSX);
+            s.onerror = () => reject(new Error('โหลดตัวอ่านไฟล์ Excel ไม่สำเร็จ (ตรวจสอบอินเทอร์เน็ต)'));
+            document.head.appendChild(s);
+        });
+    }
+
+    function openImport() {
+        state.pendingImport = null;
+        const m = $('tr-import-modal');
+        m.querySelector('.tr-modal-body').innerHTML = `
+            <ol class="tr-steps">
+                <li>เปิด Google Sheets <strong>"งานบำรุงรักษาหม้อแปลง"</strong></li>
+                <li>เมนู <strong>ไฟล์ → ดาวน์โหลด → Microsoft Excel (.xlsx)</strong></li>
+                <li>เลือกไฟล์ที่ดาวน์โหลดมาด้านล่าง ระบบจะอ่านแท็บ <strong>DATA</strong> และ <strong>แขวงทางหลวง</strong></li>
+            </ol>
+            <input type="file" id="tr-import-file" accept=".xlsx,.xls">
+            <div id="tr-import-preview"></div>`;
+        m.querySelector('.tr-modal-foot').innerHTML = `
+            <button type="button" class="tr-btn tr-btn-primary" id="tr-import-go" disabled onclick="TRUI.commitImport()">นำเข้า</button>
+            <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('tr-import-modal')">ยกเลิก</button>`;
+        $('tr-import-file').addEventListener('change', e => previewImport(e.target.files[0]));
+        m.classList.add('show');
+    }
+
+    async function previewImport(file) {
+        const box = $('tr-import-preview');
+        if (!file) return;
+        box.innerHTML = '<p class="tr-muted">กำลังอ่านไฟล์...</p>';
+        try {
+            const XLSX = await loadSheetJS();
+            const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+            const sheets = {};
+            wb.SheetNames.forEach(n => {
+                sheets[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '', blankrows: true });
+            });
+            const parsed = C.parseWorkbook(sheets);
+            if (!parsed.transformers.length) throw new Error('ไม่พบข้อมูลหม้อแปลง — ต้องมีแท็บชื่อ DATA หรือ แขวงทางหลวง');
+            await loadTransformers().catch(() => []);
+            const existing = new Map(state.list.map(t => [t.id, t]));
+            let added = 0, updated = 0;
+            parsed.transformers.forEach(t => { if (existing.has(t.id)) updated++; else added++; });
+            const review = parsed.transformers.filter(t => t.needsReview);
+            const s = C.summarize(parsed.transformers);
+            state.pendingImport = parsed.transformers;
+            box.innerHTML = `
+                <div class="tr-import-sum">
+                    <div><strong>${parsed.transformers.length}</strong> ลูก</div>
+                    <div>ลูกค้า <strong>${s.byGroup.customer || 0}</strong></div>
+                    <div>แขวงทางหลวง <strong>${s.byGroup.highway || 0}</strong></div>
+                    <div>ใหม่ <strong>${added}</strong> · อัปเดต <strong>${updated}</strong></div>
+                </div>
+                <p class="tr-muted">อ่านจากแท็บ: ${esc(parsed.sheetsUsed.join(', '))}.
+                    หม้อแปลงที่มีในแอปแล้ว: ข้อมูลที่แก้ไขในแอปจะไม่ถูกทับ ชีตเติมให้เฉพาะช่องที่ว่าง และใช้วันบำรุงรักษาล่าสุดที่ใหม่กว่า</p>
+                ${review.length ? `<details class="tr-review"><summary>⚠️ ${review.length} รายการต้องตรวจสอบภายหลัง (นำเข้าได้ แล้วแก้ในแอป)</summary>
+                    <table class="tr-table tr-table-compact"><tbody>${review.map(t => `<tr>
+                        <td>${esc(t.peaNo || '—')}</td><td>${esc(t.name)}</td>
+                        <td class="tr-muted">${esc(t.reviewReasons.join(', '))}</td><td class="tr-muted">${esc(t.source)}</td></tr>`).join('')}
+                    </tbody></table></details>` : ''}`;
+            const go = $('tr-import-go');
+            go.disabled = false;
+            go.textContent = `นำเข้า ${parsed.transformers.length} รายการ`;
+        } catch (e) {
+            console.error(e);
+            box.innerHTML = `<p class="tr-warn">อ่านไฟล์ไม่สำเร็จ: ${esc(e.message)}</p>`;
+        }
+    }
+
+    async function commitImport() {
+        const items = state.pendingImport;
+        if (!items || !items.length) return;
+        const go = $('tr-import-go');
+        go.disabled = true;
+        const existing = new Map(state.list.map(t => [t.id, t]));
+        const now = Date.now();
+        try {
+            for (let i = 0; i < items.length; i += 400) {
+                const batch = db.batch();
+                items.slice(i, i + 400).forEach(t => {
+                    const ex = existing.get(t.id);
+                    const data = Object.assign({}, t, { importedAt: now, updatedAt: now });
+                    if (ex) {
+                        // ข้อมูลในแอปคือตัวจริง: ชีตเติมได้เฉพาะช่องที่ในแอปยังว่าง
+                        Object.keys(ex).forEach(k => {
+                            if (k[0] === '_' || k === 'needsReview' || k === 'reviewReasons') return;
+                            const v = ex[k];
+                            if (v !== '' && v !== null && v !== undefined) data[k] = v;
+                        });
+                        data.lastMaintenance = C.maxIso(ex.lastMaintenance, t.lastMaintenance);
+                        data.importedAt = now; data.updatedAt = now;
+                        // เคยกด "ตรวจสอบข้อมูลแล้ว" ในแอป → ไม่ต้องขึ้น ⚠️ อีก
+                        if (ex.reviewedAt) { data.needsReview = false; data.reviewReasons = []; }
+                    }
+                    batch.set(db.collection(COLLECTION).doc(t.id), data, { merge: true });
+                });
+                go.textContent = `กำลังบันทึก... ${Math.min(i + 400, items.length)}/${items.length}`;
+                await batch.commit();
+            }
+            state.pendingImport = null;
+            await loadTransformers(true);
+            closeModal('tr-import-modal');
+            toast(`นำเข้าข้อมูลหม้อแปลง ${items.length} รายการเรียบร้อย`);
+            refreshViews();
+        } catch (e) {
+            console.error(e);
+            alert('นำเข้าไม่สำเร็จ: ' + e.message + '\n(ตรวจสอบสิทธิ์ Firestore Rules ของ collection "transformers")');
+            go.disabled = false;
+            go.textContent = 'ลองอีกครั้ง';
+        }
+    }
+
+    // =================================================================
+    // 📤 ส่งออกทะเบียนเป็น Excel (ทะเบียนที่จัดรูปแล้ว)
+    // =================================================================
+    async function exportExcel() {
+        try {
+            await loadTransformers();
+            const XLSX = await loadSheetJS();
+            const rows = filtered().map(t => ({
+                'สถานะ': STATUS[t._due.status].label,
+                'เลข PEA': t.peaNo, 'CA': t.ca, 'ชื่อผู้ใช้ไฟ': t.name, 'เบอร์โทร': t.phone,
+                'สถานที่': t.location, 'กลุ่ม': C.GROUPS[t.group] || t.group, 'กลุ่มย่อย': t.subGroup,
+                'kVA': t.kva, 'ประเภทกิจการ': t.businessType, 'ชนิด': t.trType, 'PEA METER': t.meterNo,
+                'ปีติดตั้ง (พ.ศ.)': t.installYear ? t.installYear + 543 : '',
+                'วันที่ติดตั้ง': thDate(t.installDate).replace('-', ''),
+                'บำรุงรักษาล่าสุด': thDate(t.lastMaintenance).replace('-', ''),
+                'วาระถัดไป': thDate(t._due.nextDue).replace('-', ''),
+                'สถานะการติดต่อ': t.customerStatus, 'หมายเหตุ': t.notes,
+                'ต้องตรวจสอบ': t.needsReview ? (t.reviewReasons || []).join(', ') : ''
+            }));
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'ทะเบียนหม้อแปลง');
+            XLSX.writeFile(wb, `ทะเบียนหม้อแปลง_${C.todayISO()}.xlsx`);
+        } catch (e) {
+            alert('ส่งออกไม่สำเร็จ: ' + e.message);
+        }
+    }
+
+    // ---------- ผูกเหตุการณ์ ----------
+    function bind() {
+        const q = $('tr-reg-search');
+        if (q) q.addEventListener('input', () => { state.query = q.value; renderRegistry(); });
+        const g = $('tr-reg-group');
+        if (g) g.addEventListener('change', () => { state.group = g.value; renderRegistry(); });
+        document.querySelectorAll('#registry-page .tr-chip').forEach(b => {
+            b.addEventListener('click', () => { state.filter = b.dataset.filter; syncFilterUI(); renderRegistry(); });
+        });
+        document.querySelectorAll('.tr-modal').forEach(m => {
+            m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
+        });
+        // หน้าแรกเปิดอยู่แล้วตอนโหลด → วาดแดชบอร์ด
+        setTimeout(renderDashboard, 300);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+    else bind();
+
+    window.TRUI = {
+        openRegistry, openDetail, saveDetail, closeModal, startMaintenance, openImport, commitImport,
+        exportExcel, renderDashboard, openRecord, showPage,
+        addNew: () => openDetail(''),
+        backHome: () => { if (typeof window.showHomePage === 'function') window.showHomePage(); else showPage('home-page'); }
+    };
+    window.trOnMaintenanceSaved = onMaintenanceSaved;
+})();

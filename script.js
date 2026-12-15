@@ -26,12 +26,16 @@ window.logout = logout;
 function showHomePage() {
     const h = document.getElementById('home-page');
     const f = document.getElementById('form-page');
+    const r = document.getElementById('registry-page');
     if (h) h.style.display = 'block';
     if (f) f.style.display = 'none';
+    if (r) r.style.display = 'none';
     window.scrollTo(0, 0);
     
     // โหลด stats เมื่อไปหน้า HOME
     setTimeout(() => loadHomePageStats(), 200);
+    // แดชบอร์ดแผนบำรุงรักษา (transformers-ui.js)
+    if (window.TRUI) window.TRUI.renderDashboard();
     
     // Refresh avatar display
     const currentUser = JSON.parse(localStorage.getItem("pea_current_user") || '{}');
@@ -43,8 +47,10 @@ function showHomePage() {
 function goToForm() {
     const h = document.getElementById('home-page');
     const f = document.getElementById('form-page');
+    const r = document.getElementById('registry-page');
     if (h) h.style.display = 'none';
     if (f) f.style.display = 'block';
+    if (r) r.style.display = 'none';
     window.scrollTo(0, 0);
     
     // รีเซท form ไปหน้า 1
@@ -692,6 +698,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
         // ใช้ doc id = record.id เดียวกัน ถ้า edit record เดิมจะเขียนทับอัตโนมัติ
         await db.collection(HISTORY_COLLECTION).doc(String(record.id)).set(record);
+        // อัปเดตวันบำรุงรักษาล่าสุด/วาระถัดไปในทะเบียนหม้อแปลง (transformers-ui.js)
+        if (typeof window.trOnMaintenanceSaved === 'function') window.trOnMaintenanceSaved(record);
     } catch (e) {
         console.error('บันทึกประวัติไปยัง Firestore ไม่สำเร็จ:', e);
         alert('ไม่สามารถบันทึกประวัติขึ้น Firestore ได้ กรุณาตรวจสอบอินเทอร์เน็ต/สิทธิ์การเข้าถึง');

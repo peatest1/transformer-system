@@ -9,6 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Kanit:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="transformers.css">
 
     <!-- ===== PWA ===== -->
     <link rel="manifest" href="manifest.json">
@@ -78,6 +79,7 @@
             <!-- เมนูแบบ inline — แสดงเฉพาะจอ PC (บนมือถือใช้ bottom-nav ด้านล่างแทน) -->
             <nav class="hs-navlinks">
                 <button type="button" class="hs-navlink emph" onclick="newRecordClick()">📝 บันทึกข้อมูลใหม่</button>
+                <button type="button" class="hs-navlink" onclick="TRUI.openRegistry('all')">📋 ทะเบียนหม้อแปลง</button>
                 <button type="button" class="hs-navlink" onclick="showHistory()">🕘 ประวัติ</button>
             </nav>
 
@@ -92,6 +94,28 @@
 
         <!-- ===== MAIN CONTENT ===== -->
         <div class="hs-main">
+
+            <!-- ===== 📊 แดชบอร์ดแผนบำรุงรักษา (transformers-ui.js) ===== -->
+            <section id="tr-dashboard" class="tr-dashboard">
+                <div class="tr-dash-head">
+                    <div>
+                        <h2>📊 แผนบำรุงรักษาหม้อแปลง</h2>
+                        <div class="tr-muted" id="tr-kpi-sub">รอบบำรุงรักษาทุก 1 ปี</div>
+                    </div>
+                    <button type="button" class="tr-btn" onclick="TRUI.openRegistry('all')">📋 ทะเบียนหม้อแปลง ›</button>
+                </div>
+                <div class="tr-kpis">
+                    <button type="button" class="tr-kpi" style="--accent:#3D2352;" onclick="TRUI.openRegistry('all')">
+                        <span class="tr-kpi-num" id="tr-kpi-total">-</span><span class="tr-kpi-lbl">หม้อแปลงทั้งหมด</span></button>
+                    <button type="button" class="tr-kpi" style="--accent:#3E8E5C;" onclick="TRUI.openRegistry('doneThisMonth')">
+                        <span class="tr-kpi-num" id="tr-kpi-done">-</span><span class="tr-kpi-lbl">บำรุงรักษาแล้วเดือนนี้</span></button>
+                    <button type="button" class="tr-kpi" style="--accent:#D98A2B;" onclick="TRUI.openRegistry('dueSoon')">
+                        <span class="tr-kpi-num" id="tr-kpi-soon">-</span><span class="tr-kpi-lbl">ใกล้วาระ (30 วัน)</span></button>
+                    <button type="button" class="tr-kpi" style="--accent:#B23B3B;" onclick="TRUI.openRegistry('overdue')">
+                        <span class="tr-kpi-num" id="tr-kpi-overdue">-</span><span class="tr-kpi-lbl">เกินวาระ</span></button>
+                </div>
+                <div class="tr-dash-body"><p class="tr-empty-sm">กำลังโหลด...</p></div>
+            </section>
 
             <!-- HERO + QUICK PANEL -->
             <div class="hs-top-grid">
@@ -112,6 +136,10 @@
                     <button type="button" class="hs-quick-tile emph" onclick="newRecordClick()">
                         <span class="hs-quick-ic">📝</span>
                         <span class="hs-quick-label">บันทึกข้อมูลใหม่</span>
+                    </button>
+                    <button type="button" class="hs-quick-tile" onclick="TRUI.openRegistry('all')">
+                        <span class="hs-quick-ic">📋</span>
+                        <span class="hs-quick-label">ทะเบียนหม้อแปลง</span>
                     </button>
                     <button type="button" class="hs-quick-tile" onclick="showHistory()">
                         <span class="hs-quick-ic">🕘</span>
@@ -188,8 +216,8 @@
             <button type="button" class="hs-bn-item active" onclick="window.scrollTo({top:0,behavior:'smooth'})">
                 <span class="hs-bn-ic">🏠</span><span>หน้าแรก</span>
             </button>
-            <button type="button" class="hs-bn-item" onclick="showHistory()">
-                <span class="hs-bn-ic">🕘</span><span>ประวัติ</span>
+            <button type="button" class="hs-bn-item" onclick="TRUI.openRegistry('all')">
+                <span class="hs-bn-ic">📋</span><span>ทะเบียน</span>
             </button>
             <div class="hs-bn-spacer"></div>
             <button type="button" class="hs-bn-item" onclick="document.getElementById('hs-settings-panel').scrollIntoView({behavior:'smooth'})">
@@ -697,6 +725,52 @@
     </div>
     </div>
 
+    <!-- ===== 📋 REGISTRY PAGE — ทะเบียนหม้อแปลง (transformers-ui.js) ===== -->
+    <div id="registry-page" class="tr-page" style="display: none;">
+        <header class="tr-page-head">
+            <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.backHome()">‹ หน้าแรก</button>
+            <h1>📋 ทะเบียนหม้อแปลง</h1>
+            <div class="tr-page-actions">
+                <button type="button" class="tr-btn" onclick="TRUI.addNew()">＋ เพิ่ม</button>
+                <button type="button" class="tr-btn" onclick="TRUI.openImport()">📥 นำเข้า</button>
+                <button type="button" class="tr-btn" onclick="TRUI.exportExcel()">📤 Excel</button>
+            </div>
+        </header>
+        <div class="tr-page-body">
+            <div class="tr-toolbar">
+                <input type="search" id="tr-reg-search" placeholder="🔍 ค้นหา PEA, CA, ชื่อผู้ใช้ไฟ, สถานที่...">
+                <select id="tr-reg-group">
+                    <option value="all">ทุกกลุ่ม</option>
+                    <option value="customer">ผู้ใช้ไฟ (ลูกค้า)</option>
+                    <option value="highway">แขวงทางหลวง</option>
+                </select>
+            </div>
+            <div class="tr-chips">
+                <button type="button" class="tr-chip" data-filter="all">ทั้งหมด <span class="tr-chip-n"></span></button>
+                <button type="button" class="tr-chip" data-filter="overdue">🔴 เกินวาระ <span class="tr-chip-n"></span></button>
+                <button type="button" class="tr-chip" data-filter="dueSoon">🟠 ใกล้วาระ <span class="tr-chip-n"></span></button>
+                <button type="button" class="tr-chip" data-filter="ok">🟢 ยังไม่ถึงวาระ <span class="tr-chip-n"></span></button>
+                <button type="button" class="tr-chip" data-filter="doneThisMonth">✅ ทำแล้วเดือนนี้ <span class="tr-chip-n"></span></button>
+                <button type="button" class="tr-chip" data-filter="unknown">⚪ ไม่ทราบวาระ <span class="tr-chip-n"></span></button>
+                <button type="button" class="tr-chip" data-filter="review">⚠️ ต้องตรวจสอบ <span class="tr-chip-n"></span></button>
+                <button type="button" class="tr-chip" data-filter="inactive">⚫ เลิกใช้งาน <span class="tr-chip-n"></span></button>
+            </div>
+            <div class="tr-muted" id="tr-reg-count"></div>
+            <div id="tr-reg-list"></div>
+        </div>
+    </div>
+
+    <div id="tr-detail-modal" class="tr-modal"><div class="tr-modal-box">
+        <div class="tr-modal-head"><h3 class="tr-modal-title"></h3>
+            <button type="button" class="tr-modal-x" onclick="TRUI.closeModal('tr-detail-modal')">&times;</button></div>
+        <div class="tr-modal-body"></div><div class="tr-modal-foot"></div>
+    </div></div>
+    <div id="tr-import-modal" class="tr-modal"><div class="tr-modal-box">
+        <div class="tr-modal-head"><h3 class="tr-modal-title">📥 นำเข้าข้อมูลหม้อแปลงจาก Google Sheets</h3>
+            <button type="button" class="tr-modal-x" onclick="TRUI.closeModal('tr-import-modal')">&times;</button></div>
+        <div class="tr-modal-body"></div><div class="tr-modal-foot"></div>
+    </div></div>
+
     <div id="print-container">
         </div>
 
@@ -731,6 +805,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
     <script src="firebase-config.js"></script>
     <script src="script.js"></script>
+    <script src="transformers-core.js"></script>
+    <script src="transformers-ui.js"></script>
 <div id="login-modal" class="modal-login-overlay">
     <div class="login-card">
         <div class="login-header">

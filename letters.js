@@ -271,7 +271,7 @@
             m.id = 'lt-pick-modal';
             m.className = 'tr-modal';
             m.innerHTML = `<div class="tr-modal-box">
-                <div class="tr-modal-head"><h3 class="tr-modal-title">📄 เลือกหม้อแปลงในหนังสือ</h3>
+                <div class="tr-modal-head"><h3 class="tr-modal-title">เลือกหม้อแปลงในหนังสือ</h3>
                     <button type="button" class="tr-modal-x" onclick="TRUI.closeModal('lt-pick-modal')">✕</button></div>
                 <div class="tr-modal-body"></div>
                 <div class="tr-modal-foot">
@@ -282,12 +282,11 @@
             m.addEventListener('change', updatePickCount);
             document.body.appendChild(m);
         }
-        const STATUS_TXT = { overdue: '🔴 เกินวาระ', dueSoon: '🟠 ใกล้วาระ', ok: '🟢 ยังไม่ถึงวาระ', unknown: '⚪ ไม่ทราบวาระ', inactive: '⚫ เลิกใช้งาน' };
-        const row = (x, checked) => `
+                const row = (x, checked) => `
             <label class="lt-pick-row">
                 <input type="checkbox" value="${esc(x.id)}" ${checked ? 'checked' : ''}>
                 <span class="lt-pick-main"><span><strong>${esc(x.peaNo || '—')}</strong> · ${esc(x.kva ? x.kva + ' kVA' : '- kVA')}</span>
-                    <small>${esc(STATUS_TXT[x._due && x._due.status] || '')} · ล่าสุด ${esc(monthYear(x.lastMaintenance))}</small>
+                    <small><span class="tr-badge ${STATUS_CLS[stOf(x)]}">${STATUS_LABEL[stOf(x)]}</span> ล่าสุด ${esc(monthYear(x.lastMaintenance))}</small>
                     <span class="lt-pick-sub">${esc(x.location && x.location !== x.name ? x.location : (x.name || ''))}${x.ca ? ' · CA ' + esc(x.ca) : ''}</span></span>
             </label>`;
         m.querySelector('.tr-modal-body').innerHTML = `
@@ -306,7 +305,7 @@
     function updatePickCount() {
         const n = pickedIds().length;
         const b = document.querySelector('#lt-pick-modal .lt-pick-go');
-        if (b) { b.textContent = n ? `📄 ออกหนังสือ 1 ฉบับ (${n} ลูก)` : 'เลือกอย่างน้อย 1 ลูก'; b.disabled = !n; }
+        if (b) { b.textContent = n ? `ออกหนังสือ 1 ฉบับ (${n} ลูก)` : 'เลือกอย่างน้อย 1 ลูก'; b.disabled = !n; }
     }
     async function pickGo() {
         const ids = new Set(pickedIds());
@@ -316,23 +315,100 @@
         await startNotice(settings => [buildNoticeLetter(chosen, settings, ids)], false);
     }
 
-    // ออกทีละหลายราย: ทุกรายการที่แสดงอยู่ในหน้าทะเบียน (จัดกลุ่มตามผู้ใช้ไฟ)
+    // ปุ่ม "ออกหนังสือแจ้งวาระ" หน้าทะเบียน: เลือกผู้ใช้ไฟ (ตาม CA) ก่อน — ไม่ออกรวมทั้งหมดทีเดียว
+    // ฉบับละ 1 ผู้ใช้ไฟ/CA · รายการมาจากที่กรองอยู่ในหน้าทะเบียน
+    let custState = null;
+    const STATUS_RANK = { overdue: 0, dueSoon: 1, unknown: 2, ok: 3, inactive: 4 };
+    const STATUS_LABEL = { overdue: 'เกินวาระ', dueSoon: 'ใกล้วาระ', ok: 'ยังไม่ถึงวาระ', unknown: 'ไม่ทราบวาระ', inactive: 'เลิกใช้งาน' };
+    const STATUS_CLS = { overdue: 'tr-st-overdue', dueSoon: 'tr-st-soon', ok: 'tr-st-ok', unknown: 'tr-st-unknown', inactive: 'tr-st-inactive' };
+    const stOf = x => (x._due && x._due.status) || 'unknown';
+
     async function openNoticeBulk(list) {
         await TRUI.load();
         const items = (list || TRUI.visible()).filter(x => x.active !== false);
         if (!items.length) { alert('ไม่มีหม้อแปลงในรายการ'); return; }
-        const groups = new Map();
+        const map = new Map();
         items.forEach(x => {
             const k = customerKey(x);
-            if (!groups.has(k)) groups.set(k, []);
-            groups.get(k).push(x);
+            if (!map.has(k)) map.set(k, []);
+            map.get(k).push(x);
         });
-        if (groups.size > 60 && !confirm(`จะสร้างหนังสือ ${groups.size} ฉบับ (${items.length} ลูก) ต้องการทำต่อหรือไม่?`)) return;
-        await startNotice(settings => Array.from(groups.values()).map(g => buildNoticeLetter(g, settings, new Set(g.map(x => x.id)))), true);
+        const groups = Array.from(map.entries()).map(([key, trs]) => {
+            trs.sort((a, b) => String(a.peaNo || '').localeCompare(String(b.peaNo || '')));
+            const worst = trs.map(stOf).sort((a, b) => STATUS_RANK[a] - STATUS_RANK[b])[0];
+            const f = trs[0];
+            const name = f.name || f.location || f.peaNo || '';
+            const text = (trs.map(x => [x.name, x.location, x.ca, x.peaNo].join(' ')).join(' ')).toLowerCase();
+            return { key, trs, worst, name, ca: f.ca || '', text, contact: TRUI.contactOf(f) };
+        }).sort((a, b) => STATUS_RANK[a.worst] - STATUS_RANK[b.worst] || a.name.localeCompare(b.name, 'th'));
+        custState = { groups, picked: new Set(), query: '' };
+
+        let m = $('lt-cust-modal');
+        if (!m) {
+            m = document.createElement('div');
+            m.id = 'lt-cust-modal';
+            m.className = 'tr-modal';
+            m.innerHTML = `<div class="tr-modal-box">
+                <div class="tr-modal-head"><h3 class="tr-modal-title">เลือกผู้ใช้ไฟที่จะออกหนังสือแจ้งวาระ</h3>
+                    <button type="button" class="tr-modal-x" onclick="TRUI.closeModal('lt-cust-modal')">✕</button></div>
+                <div class="tr-modal-body">
+                    <p class="tr-muted lt-cust-note"></p>
+                    <input type="search" class="lt-cust-search" placeholder="ค้นหาชื่อผู้ใช้ไฟ, CA, PEA...">
+                    <div class="lt-cust-list"></div>
+                </div>
+                <div class="tr-modal-foot">
+                    <button type="button" class="tr-btn tr-btn-primary lt-cust-go" onclick="TRLetters.custGo()">ออกหนังสือ</button>
+                    <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('lt-cust-modal')">ยกเลิก</button>
+                </div></div>`;
+            m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
+            m.querySelector('.lt-cust-search').addEventListener('input', e => { custState.query = e.target.value.trim().toLowerCase(); renderCustList(); });
+            m.querySelector('.lt-cust-list').addEventListener('change', e => {
+                const el = e.target;
+                if (!el || el.type !== 'checkbox') return;
+                if (el.checked) custState.picked.add(el.value); else custState.picked.delete(el.value);
+                updateCustCount();
+            });
+            document.body.appendChild(m);
+        }
+        m.querySelector('.lt-cust-search').value = '';
+        m.querySelector('.lt-cust-note').textContent =
+            `หนังสือ 1 ฉบับต่อผู้ใช้ไฟ 1 ราย (CA เดียวกันรวมทุกลูกในฉบับเดียว) · จากรายการที่แสดงอยู่ ${groups.length.toLocaleString()} ราย / ${items.length.toLocaleString()} ลูก`;
+        renderCustList();
+        document.querySelectorAll('.tr-modal.show').forEach(x => x.classList.remove('show'));
+        m.classList.add('show');
+        updateCustCount();
+    }
+    function renderCustList() {
+        const box = document.querySelector('#lt-cust-modal .lt-cust-list');
+        const q = custState.query;
+        const shown = custState.groups.filter(g => !q || g.text.includes(q));
+        const LIMIT = 150;
+        box.innerHTML = shown.slice(0, LIMIT).map(g => `
+            <label class="lt-pick-row">
+                <input type="checkbox" value="${esc(g.key)}" ${custState.picked.has(g.key) ? 'checked' : ''}>
+                <span class="lt-pick-main"><span><strong>${esc(g.name)}</strong></span>
+                    <small><span class="tr-badge ${STATUS_CLS[g.worst]}">${STATUS_LABEL[g.worst]}</span>
+                        ${g.trs.length} ลูก · PEA ${esc(g.trs.map(x => x.peaNo || '—').join(', '))}${g.contact ? ' · ' + esc(g.contact.v) : ''}</small>
+                    ${g.ca ? `<span class="lt-pick-sub">CA ${esc(g.ca)}</span>` : ''}</span>
+            </label>`).join('') +
+            (shown.length > LIMIT ? `<p class="tr-muted">แสดง ${LIMIT} จาก ${shown.length} ราย — พิมพ์ค้นหาเพื่อหาเพิ่ม</p>` : '') +
+            (shown.length ? '' : '<p class="tr-empty-sm">ไม่พบผู้ใช้ไฟที่ค้นหา</p>');
+    }
+    function updateCustCount() {
+        const n = custState ? custState.picked.size : 0;
+        const b = document.querySelector('#lt-cust-modal .lt-cust-go');
+        if (b) { b.textContent = n ? `ออกหนังสือ ${n} ฉบับ` : 'เลือกผู้ใช้ไฟอย่างน้อย 1 ราย'; b.disabled = !n; }
+    }
+    async function custGo() {
+        if (!custState || !custState.picked.size) return;
+        const chosen = custState.groups.filter(g => custState.picked.has(g.key));
+        TRUI.closeModal('lt-cust-modal');
+        await startNotice(settings => chosen.map(g => buildNoticeLetter(g.trs, settings, new Set(g.trs.map(x => x.id)))), chosen.length > 1);
     }
 
     // =================================================================
     // หนังสือแจ้งค่าใช้จ่าย (หลังบำรุงรักษา จากบันทึกในแอป)
+    // ผู้ใช้ไฟรายเดียวมีหม้อแปลงหลายลูก → รวมบันทึกของลูกอื่น (CA/ชื่อเดียวกัน ทำช่วงใกล้กัน) ในฉบับเดียว
     // =================================================================
     function costLinesFromRecord(rec, kva, settings) {
         const d = (rec && rec.data) || {};
@@ -353,6 +429,38 @@
         return out;
     }
 
+    const recDate = rec => {
+        const d = (rec && rec.data) || {};
+        if (d['sign-date']) return d['sign-date'];
+        if (rec && rec.isoTimestamp) return String(rec.isoTimestamp).slice(0, 10);
+        if (rec && rec.timestamp) return new Date(rec.timestamp).toISOString().slice(0, 10);
+        return '';
+    };
+    const dayDiff = (a, b) => Math.abs((new Date(a) - new Date(b)) / 86400000);
+
+    // "6 และ 8 มกราคม 2569" / "28 ธันวาคม 2568 และ 6 มกราคม 2569"
+    function joinTh(arr) {
+        arr = arr.filter(Boolean);
+        return arr.length <= 1 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + ' และ ' + arr[arr.length - 1];
+    }
+    function datesText(isos) {
+        const ds = Array.from(new Set(isos.filter(Boolean))).sort();
+        if (!ds.length) return '';
+        const byMonth = new Map();
+        ds.forEach(iso => {
+            const k = iso.slice(0, 7);
+            if (!byMonth.has(k)) byMonth.set(k, []);
+            byMonth.get(k).push(iso);
+        });
+        return joinTh(Array.from(byMonth.values()).map(list => {
+            const f = fullDate(list[0]);
+            const tail = f.replace(/^\d+\s*/, '');
+            return joinTh(list.map(iso => String(Number(iso.slice(8, 10))))) + ' ' + tail;
+        }));
+    }
+    const uniq = a => Array.from(new Set(a.map(x => String(x || '').trim()).filter(Boolean)));
+
+    let compState = null;
     async function openCompletion(recordId, transformerId) {
         await TRUI.load();
         let rec = null;
@@ -363,20 +471,124 @@
         const d = (rec && rec.data) || {};
         const pea = C.normalizePea((rec && rec.peaId) || d['trans-id']) || '';
         const tr = (transformerId && TRUI.find(transformerId)) || (pea && TRUI.find(pea)) || null;
+        const main = { rec, tr, pea: pea || (tr && tr.peaNo) || '', date: recDate(rec) || (tr && tr.lastMaintenance) || C.todayISO() };
+
+        // หม้อแปลงลูกอื่นของผู้ใช้ไฟรายเดียวกัน ที่มีบันทึกบำรุงรักษาช่วงใกล้กัน (±60 วัน)
+        const others = [];
+        if (tr) {
+            const key = customerKey(tr), nk = nameKey(tr);
+            const sibs = TRUI.data().filter(x => x.id !== tr.id && x.peaNo &&
+                (customerKey(x) === key || (nk.length >= 4 && nameKey(x) === nk)));
+            for (const s of sibs.slice(0, 20)) {
+                try {
+                    const snap = await db.collection('transformer_history').where('peaId', '==', s.peaNo).get();
+                    snap.docs.map(x => x.data()).forEach(r => {
+                        const rd = recDate(r);
+                        if (rd && dayDiff(rd, main.date) <= 60) others.push({ rec: r, tr: s, pea: s.peaNo, date: rd, sameCa: customerKey(s) === key });
+                    });
+                } catch (e) { console.error(e); }
+            }
+        }
+        if (!others.length) { await startCompletion([main]); return; }
+        others.sort((a, b) => String(a.pea).localeCompare(String(b.pea)) || a.date.localeCompare(b.date));
+        compState = { main, others };
+        showRecPicker();
+    }
+
+    function showRecPicker() {
+        const { main, others } = compState;
+        let m = $('lt-rec-modal');
+        if (!m) {
+            m = document.createElement('div');
+            m.id = 'lt-rec-modal';
+            m.className = 'tr-modal';
+            m.innerHTML = `<div class="tr-modal-box">
+                <div class="tr-modal-head"><h3 class="tr-modal-title">รวมหม้อแปลงในหนังสือแจ้งค่าใช้จ่าย</h3>
+                    <button type="button" class="tr-modal-x" onclick="TRUI.closeModal('lt-rec-modal')">✕</button></div>
+                <div class="tr-modal-body"></div>
+                <div class="tr-modal-foot">
+                    <button type="button" class="tr-btn tr-btn-primary lt-rec-go" onclick="TRLetters.recGo()">ออกหนังสือ</button>
+                    <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('lt-rec-modal')">ยกเลิก</button>
+                </div></div>`;
+            m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
+            m.addEventListener('change', updateRecCount);
+            document.body.appendChild(m);
+        }
+        const row = (x, i, checked, disabled) => `
+            <label class="lt-pick-row">
+                <input type="checkbox" value="${i}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+                <span class="lt-pick-main"><span><strong>${esc(x.pea || '—')}</strong> · ${esc((x.tr && x.tr.kva) || ((x.rec && x.rec.data && x.rec.data['size-kva']) || '-'))} kVA</span>
+                    <small>บำรุงรักษา ${esc(fullDate(x.date))}${x.rec && x.rec.completionLetterAt ? ' · ออกหนังสือแล้ว ' + esc(fullDate(x.rec.completionLetterAt)) : ''}</small>
+                    <span class="lt-pick-sub">${esc((x.tr && (x.tr.location && x.tr.location !== x.tr.name ? x.tr.location : x.tr.name)) || (x.rec && x.rec.location) || '')}${x.tr && x.tr.ca ? ' · CA ' + esc(x.tr.ca) : ''}</span></span>
+            </label>`;
+        const pre = x => x.sameCa && dayDiff(x.date, main.date) <= 30 && !(x.rec && x.rec.completionLetterAt);
+        m.querySelector('.tr-modal-body').innerHTML = `
+            <p class="tr-muted">ผู้ใช้ไฟรายนี้มีหม้อแปลงลูกอื่นที่บันทึกการบำรุงรักษาในช่วงใกล้กัน ติ๊กเพื่อรวมค่าใช้จ่ายในหนังสือฉบับเดียว (ระบุ "จำนวน ... เครื่อง" ให้อัตโนมัติ) และแนบแบบฟอร์มบันทึกผลของทุกลูก</p>
+            <div class="lt-pick-head">${esc((main.tr && main.tr.name) || (main.rec && main.rec.location) || '')}${main.tr && main.tr.ca ? ` — CA ${esc(main.tr.ca)}` : ''}</div>
+            ${row(main, -1, true, true)}
+            ${others.map((x, i) => row(x, i, pre(x), false)).join('')}`;
+        document.querySelectorAll('.tr-modal.show').forEach(x => x.classList.remove('show'));
+        m.classList.add('show');
+        updateRecCount();
+    }
+    function updateRecCount() {
+        const n = document.querySelectorAll('#lt-rec-modal input[type=checkbox]:checked').length;
+        const b = document.querySelector('#lt-rec-modal .lt-rec-go');
+        if (b) b.textContent = `ออกหนังสือ 1 ฉบับ (${n} เครื่อง)`;
+    }
+    async function recGo() {
+        if (!compState) return;
+        const idx = Array.from(document.querySelectorAll('#lt-rec-modal input[type=checkbox]:checked'))
+            .map(el => Number(el.value)).filter(i => i >= 0);
+        TRUI.closeModal('lt-rec-modal');
+        await startCompletion([compState.main].concat(idx.map(i => compState.others[i])));
+    }
+
+    function mergeCosts(parts) {
+        const map = new Map();
+        parts.forEach(list => {
+            const seen = new Set();
+            list.forEach(k => {
+                const key = String(k.item || '').trim();
+                if (!map.has(key)) map.set(key, { item: key, amount: 0, n: 0 });
+                const m = map.get(key);
+                m.amount += Number(k.amount) || 0;
+                if (!seen.has(key)) { m.n++; seen.add(key); }
+            });
+        });
+        return Array.from(map.values()).map(m => ({
+            item: m.n > 1 && !/จำนวน/.test(m.item) ? `${m.item} จำนวน ${m.n} เครื่อง` : m.item,
+            amount: Math.round(m.amount * 100) / 100
+        }));
+    }
+
+    async function startCompletion(items) {
         const settings = await loadSettings();
-        const kva = d['size-kva'] || (tr && tr.kva) || '';
+        items.forEach(x => {
+            const dd = (x.rec && x.rec.data) || {};
+            x.kva = dd['size-kva'] || (x.tr && x.tr.kva) || '';
+        });
+        const first = items[0];
+        const name = (first.tr && first.tr.name) || (first.rec && first.rec.location) || '';
         st.type = 'completion'; st.settings = settings; st.bulk = false; st.formHtml = '';
         st.texts = clone(settings.texts);
         st.letters = [{
-            recordId: rec ? rec.id : null, transformerId: tr ? tr.id : null,
-            to: (tr && tr.name) || (rec && rec.location) || '',
-            customer: (tr && tr.name) || (rec && rec.location) || '',
-            doneDate: d['sign-date'] || (tr && tr.lastMaintenance) || C.todayISO(),
-            pea: pea || (tr && tr.peaNo) || '', kva, count: 1,
-            costs: costLinesFromRecord(rec, kva, settings)
+            items: items.map(x => ({ recordId: x.rec ? x.rec.id : null, transformerId: x.tr ? x.tr.id : null })),
+            recordId: first.rec ? first.rec.id : null, transformerId: first.tr ? first.tr.id : null,
+            to: name, customer: name,
+            doneDate: first.date,
+            dateText: items.length > 1 ? datesText(items.map(x => x.date)) : '',
+            pea: joinTh(uniq(items.map(x => x.pea))),
+            kva: joinTh(uniq(items.map(x => x.kva))),
+            count: items.length,
+            costs: items.length > 1
+                ? mergeCosts(items.map(x => costLinesFromRecord(x.rec, x.kva, settings)))
+                : costLinesFromRecord(first.rec, first.kva, settings)
         }];
         st.common = commonDefaults(settings, { attachForm: true });
-        st.formHtml = rec ? await buildFormHtml(rec) : '';
+        const forms = [];
+        for (const x of items) if (x.rec) forms.push(await buildFormHtml(x.rec));
+        st.formHtml = forms.filter(Boolean).map(h => `<div class="lt-form-part">${h}</div>`).join('');
         renderEditor();
     }
 
@@ -511,7 +723,11 @@
     }
 
     function completionHtml(L, c) {
-        const x = textSet();
+        let x = textSet();
+        // หลายเครื่อง → แบบฟอร์มบันทึกผลแนบ N ชุด (ไม่แก้ข้อความตั้งต้นที่จำไว้)
+        if (Number(L.count) > 1 && c.attachForm) x = Object.assign({}, x, {
+            attachments: String(x.attachments || '').replace(/(บันทึกผล[^|\n]*\|\s*จำนวน\s*)1(\s*ชุด)/, `$1${Number(L.count)}$2`)
+        });
         const sub = L.costs.reduce((s, k) => s + (Number(k.amount) || 0), 0);
         const vat = Math.round(sub * VAT * 100) / 100;
         const total = sub + vat;
@@ -519,7 +735,7 @@
             <div class="lt-sheet">
                 ${headerHtml(c)}
                 ${metaHtml(x, L.to)}
-                <p class="lt-p">${t(`ด้วยการไฟฟ้าส่วนภูมิภาคสาขาเบตง ขอแจ้งค่าใช้จ่ายในการตรวจสอบและบำรุงรักษาหม้อแปลงของ ${L.customer} เมื่อวันที่ ${fullDate(L.doneDate)} PEA ${L.pea} ขนาด ${L.kva} เควีเอ จำนวน ${L.count} เครื่อง โดยมีค่าใช้จ่ายดังนี้`)}</p>
+                <p class="lt-p">${t(`ด้วยการไฟฟ้าส่วนภูมิภาคสาขาเบตง ขอแจ้งค่าใช้จ่ายในการตรวจสอบและบำรุงรักษาหม้อแปลงของ ${L.customer} เมื่อวันที่ ${L.dateText || fullDate(L.doneDate)} PEA ${L.pea} ขนาด ${L.kva} เควีเอ จำนวน ${L.count} เครื่อง โดยมีค่าใช้จ่ายดังนี้`)}</p>
                 <table class="lt-costs">
                     ${L.costs.map((k, i) => `<tr><td>${t((i + 1) + '. ' + k.item)}</td><td class="r">${t(money(k.amount))} บาท</td></tr>`).join('')}
                     <tr><td>${t((L.costs.length + 1) + '. ภาษีมูลค่าเพิ่ม 7 %')}</td><td class="r">${t(money(vat))} บาท</td></tr>
@@ -561,7 +777,7 @@
                 ${field('ตาราง: ค่าบำรุงรักษาหม้อแปลง (TR1–TR3)', 'tableMaint', 'checkbox')}
                 ${field('ตาราง: Service Package (แบบครบวงจร)', 'tablePackage', 'checkbox')}
             </div>` : ''}
-            ${st.common.style !== 'notice' ? `<button type="button" class="tr-btn tr-btn-sm lt-price-link" onclick="TRLetters.openPrices()">⚙️ ตั้งค่าราคาแพ็กเกจ</button>` : ''}
+            ${st.common.style !== 'notice' ? `<button type="button" class="tr-btn tr-btn-sm lt-price-link" onclick="TRLetters.openPrices()">ตั้งค่าราคาแพ็กเกจ</button>` : ''}
         </div>`;
     }
 
@@ -603,7 +819,9 @@
             specific = `
                 <label class="lt-f span-2">เรียน<input type="text" data-l="to" value="${esc(L.to)}"></label>
                 <label class="lt-f span-2">ชื่อเจ้าของหม้อแปลง (ในเนื้อความ)<input type="text" data-l="customer" value="${esc(L.customer)}"></label>
-                <label class="lt-f">วันที่บำรุงรักษา<input type="date" data-l="doneDate" value="${esc(L.doneDate)}"></label>
+                ${L.count > 1 || L.dateText
+                    ? `<label class="lt-f span-2">วันที่บำรุงรักษา (ข้อความ)<input type="text" data-l="dateText" value="${esc(L.dateText)}"></label>`
+                    : `<label class="lt-f">วันที่บำรุงรักษา<input type="date" data-l="doneDate" value="${esc(L.doneDate)}"></label>`}
                 <label class="lt-f">PEA<input type="text" data-l="pea" value="${esc(L.pea)}"></label>
                 <label class="lt-f">ขนาด (kVA)<input type="text" data-l="kva" value="${esc(L.kva)}"></label>
                 <label class="lt-f">จำนวน (เครื่อง)<input type="number" data-l="count" value="${esc(L.count)}"></label>
@@ -625,7 +843,7 @@
         const openText = wasOpen('.lt-text-panel'), openHead = wasOpen('.lt-head-panel');
         page.querySelector('.lt-editor').innerHTML = `
             <details class="lt-panel" open>
-                <summary>✏️ ข้อมูลในหนังสือ</summary>
+                <summary>ข้อมูลในหนังสือ</summary>
                 <div class="lt-grid">
                     ${isNotice ? styleChooser() : ''}
                     ${field('เลขที่หนังสือ (เว้นว่างไว้เขียนมือได้)', 'no')}
@@ -634,7 +852,7 @@
                 </div>
             </details>
             <details class="lt-panel lt-text-panel" ${openText ? 'open' : ''}>
-                <summary>📝 ข้อความในหนังสือ</summary>
+                <summary>ข้อความในหนังสือ</summary>
                 <div class="lt-grid">
                     ${field('เรื่อง', 'subject', 'text', 'span-2')}
                     ${field('สิ่งที่ส่งมาด้วย (บรรทัดละ 1 รายการ · ใส่ | แล้วตามด้วยจำนวน)', 'attachments', 'textarea', 'span-2')}
@@ -650,7 +868,7 @@
                 </div>
             </details>
             <details class="lt-panel lt-head-panel" ${openHead ? 'open' : ''}>
-                <summary>🏢 หัวกระดาษ / เลขที่หนังสือ</summary>
+                <summary>หัวกระดาษ / เลขที่หนังสือ</summary>
                 <div class="lt-grid">
                     ${field('พิมพ์โลโก้ (ปิดไว้ถ้าใช้กระดาษหัวจดหมาย)', 'printLogo', 'checkbox')}
                     ${field('พิมพ์ที่อยู่สำนักงาน', 'printOffice', 'checkbox')}
@@ -701,7 +919,7 @@
         const html = st.letters.map(L => st.type === 'notice' ? noticeHtml(L, st.common) : completionHtml(L, st.common)).join('');
         const box = $('letter-page').querySelector('.lt-preview');
         const att = st.type === 'completion' && st.formHtml && st.common.attachForm
-            ? '<div class="lt-attach-note">📎 ตอนพิมพ์จะมี "บันทึกผลการบำรุงรักษาหม้อแปลง" (แบบฟอร์มเดิม) ต่อท้ายหนังสือ</div>' : '';
+            ? `<div class="lt-attach-note">ตอนพิมพ์จะมี "บันทึกผลการบำรุงรักษาหม้อแปลง" (แบบฟอร์มเดิม${st.letters[0].count > 1 ? ' ' + st.letters[0].count + ' ชุด' : ''}) ต่อท้ายหนังสือ</div>` : '';
         box.innerHTML = html + att;
         fitPreview();
         fitUnitCells(box);
@@ -748,11 +966,11 @@
             m.id = 'lt-price-modal';
             m.className = 'tr-modal';
             m.innerHTML = `<div class="tr-modal-box">
-                <div class="tr-modal-head"><h3 class="tr-modal-title">⚙️ ตั้งค่าราคาแพ็กเกจ</h3>
+                <div class="tr-modal-head"><h3 class="tr-modal-title">ตั้งค่าราคาแพ็กเกจ</h3>
                     <button type="button" class="tr-modal-x" onclick="TRUI.closeModal('lt-price-modal')">✕</button></div>
                 <div class="tr-modal-body"></div>
                 <div class="tr-modal-foot">
-                    <button type="button" class="tr-btn tr-btn-primary" onclick="TRLetters.savePrices()">💾 บันทึกราคา</button>
+                    <button type="button" class="tr-btn tr-btn-primary" onclick="TRLetters.savePrices()">บันทึกราคา</button>
                     <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('lt-price-modal')">ปิด</button>
                 </div></div>`;
             m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
@@ -824,12 +1042,15 @@
                 }
             } else {
                 const L = st.letters[0];
-                if (L.recordId) {
-                    await db.collection('transformer_history').doc(String(L.recordId))
-                        .set({ completionLetterAt: today, completionLetterNo: no }, { merge: true });
+                const items = L.items || [{ recordId: L.recordId, transformerId: L.transformerId }];
+                for (const it of items) {
+                    if (it.recordId) {
+                        await db.collection('transformer_history').doc(String(it.recordId))
+                            .set({ completionLetterAt: today, completionLetterNo: no }, { merge: true });
+                    }
+                    const tr = it.transformerId && TRUI.find(it.transformerId);
+                    if (tr) await TRUI.save(Object.assign({}, tr, { completionLetterAt: today }));
                 }
-                const tr = L.transformerId && TRUI.find(L.transformerId);
-                if (tr) await TRUI.save(Object.assign({}, tr, { completionLetterAt: today }));
             }
         } catch (e) {
             console.error('บันทึกประวัติการออกหนังสือไม่สำเร็จ:', e);
@@ -866,6 +1087,6 @@
 
     window.TRLetters = {
         openNotice, openNoticeBulk, openCompletion, printLetters, addCost, removeCost, resetTexts, close,
-        openPrices, savePrices, pickGo, bahtText, tierFor, _td: td
+        openPrices, savePrices, pickGo, custGo, recGo, bahtText, datesText, tierFor, _td: td
     };
 })();

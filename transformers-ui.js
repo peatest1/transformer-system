@@ -11,22 +11,22 @@
     const C = window.TRCore;
 
     const STATUS = {
-        overdue:  { label: 'เกินวาระ',     icon: '🔴', cls: 'tr-st-overdue' },
-        dueSoon:  { label: 'ใกล้วาระ',      icon: '🟠', cls: 'tr-st-soon' },
-        ok:       { label: 'ยังไม่ถึงวาระ', icon: '🟢', cls: 'tr-st-ok' },
-        unknown:  { label: 'ไม่ทราบวาระ',  icon: '⚪', cls: 'tr-st-unknown' },
-        inactive: { label: 'เลิกใช้งาน',    icon: '⚫', cls: 'tr-st-inactive' }
+        overdue:  { label: 'เกินวาระ',     cls: 'tr-st-overdue' },
+        dueSoon:  { label: 'ใกล้วาระ',      cls: 'tr-st-soon' },
+        ok:       { label: 'ยังไม่ถึงวาระ', cls: 'tr-st-ok' },
+        unknown:  { label: 'ไม่ทราบวาระ',  cls: 'tr-st-unknown' },
+        inactive: { label: 'เลิกใช้งาน',    cls: 'tr-st-inactive' }
     };
 
     // สถานะการติดต่อผู้ใช้ไฟ (ค่าเดียวกับคอลัมน์ "สถานะอัพเดต" ใน Google Sheet)
     const CONTACT = [
-        { v: 'รอการตอบรับ',                 cls: 'tr-ct-wait',   icon: '⏳' },
-        { v: 'บำรุงรักษาแล้วเสร็จ',          cls: 'tr-ct-done',   icon: '✅' },
-        { v: 'ตอบรับแล้ว',                  cls: 'tr-ct-yes',    icon: '👍' },
-        { v: 'ไม่ประสงค์ดำเนินการ',          cls: 'tr-ct-no',     icon: '🚫' },
-        { v: 'บำรุงรักษาฟรี (อยู่ในประกัน)', cls: 'tr-ct-free',   icon: '🛡️' },
-        { v: 'ติดตั้งใหม่',                  cls: 'tr-ct-new',    icon: '🆕' },
-        { v: 'ยกเลิกการใช้งาน',              cls: 'tr-ct-cancel', icon: '⛔' }
+        { v: 'รอการตอบรับ',                 cls: 'tr-ct-wait' },
+        { v: 'บำรุงรักษาแล้วเสร็จ',          cls: 'tr-ct-done' },
+        { v: 'ตอบรับแล้ว',                  cls: 'tr-ct-yes' },
+        { v: 'ไม่ประสงค์ดำเนินการ',          cls: 'tr-ct-no' },
+        { v: 'บำรุงรักษาฟรี (อยู่ในประกัน)', cls: 'tr-ct-free' },
+        { v: 'ติดตั้งใหม่',                  cls: 'tr-ct-new' },
+        { v: 'ยกเลิกการใช้งาน',              cls: 'tr-ct-cancel' }
     ];
     function contactOf(t) {
         const raw = String((t && t.customerStatus) || '').trim();
@@ -40,11 +40,11 @@
         if (/ประกัน|ฟรี/.test(norm)) return by('บำรุงรักษาฟรี (อยู่ในประกัน)');
         if (/ติดตั้งใหม่/.test(norm)) return by('ติดตั้งใหม่');
         if (/ยกเลิก/.test(norm)) return by('ยกเลิกการใช้งาน');
-        return { v: raw, cls: 'tr-ct-other', icon: '' };
+        return { v: raw, cls: 'tr-ct-other' };
     }
     function contactBadge(t) {
         const c = contactOf(t);
-        return c ? `<span class="tr-badge ${c.cls}">${c.icon} ${esc(c.v)}</span>` : '';
+        return c ? `<span class="tr-badge ${c.cls}">${esc(c.v)}</span>` : '';
     }
 
     const state = {
@@ -206,28 +206,28 @@
         if (!state.list.length) {
             body.innerHTML = `<div class="tr-empty">
                 ยังไม่มีข้อมูลหม้อแปลงในระบบ<br>
-                <button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.openImport()">📥 นำเข้าข้อมูลจาก Google Sheets</button>
+                <button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.openImport()">นำเข้าข้อมูลจาก Google Sheets</button>
             </div>`;
             return;
         }
         // ใกล้วาระ: ใกล้สุดก่อน / เกินวาระ: เพิ่งเกินก่อน / ทำแล้ว: ล่าสุดก่อน
         const panes = [
-            { key: 'dueSoon', title: 'ใกล้วาระ', icon: '⏰', cls: 'tr-st-soon', empty: 'ไม่มีหม้อแปลงที่ใกล้วาระ',
+            { key: 'dueSoon', title: 'ใกล้วาระ', cls: 'tr-st-soon', empty: 'ไม่มีหม้อแปลงที่ใกล้วาระ',
               items: state.list.filter(t => t._due.status === 'dueSoon').sort((a, b) => a._due.daysLeft - b._due.daysLeft) },
-            { key: 'overdue', title: 'เกินวาระ', icon: '⚠️', cls: 'tr-st-overdue', empty: 'ไม่มีหม้อแปลงที่เกินวาระ',
+            { key: 'overdue', title: 'เกินวาระ', cls: 'tr-st-overdue', empty: 'ไม่มีหม้อแปลงที่เกินวาระ',
               items: state.list.filter(t => t._due.status === 'overdue').sort((a, b) => b._due.daysLeft - a._due.daysLeft) },
-            { key: 'doneThisMonth', title: 'ทำแล้วเดือนนี้', icon: '✅', cls: 'tr-st-ok', empty: 'เดือนนี้ยังไม่มีการบำรุงรักษา', done: true,
+            { key: 'doneThisMonth', title: 'ทำแล้วเดือนนี้', cls: 'tr-st-ok', empty: 'เดือนนี้ยังไม่มีการบำรุงรักษา', done: true,
               items: state.list.filter(t => C.isThisMonth(t.lastMaintenance)).sort((a, b) => (b.lastMaintenance || '').localeCompare(a.lastMaintenance || '')) }
         ];
         if (!dashTab) dashTab = (panes.find(p => p.items.length) || panes[0]).key;
         body.innerHTML = `
             <div class="db-tabs" role="tablist">
                 ${panes.map(p => `<button type="button" role="tab" class="db-tab ${p.key === dashTab ? 'active' : ''}"
-                    onclick="TRUI.dashTab('${p.key}')">${p.icon} ${p.title} <span class="db-tab-n ${p.cls}">${p.items.length}</span></button>`).join('')}
+                    onclick="TRUI.dashTab('${p.key}')">${p.title} <span class="db-tab-n ${p.cls}">${p.items.length}</span></button>`).join('')}
             </div>
             <div class="db-panes">
                 ${panes.map(p => `<div class="db-pane ${p.key === dashTab ? 'active' : ''}" data-pane="${p.key}">
-                    <div class="db-pane-head">${p.icon} ${p.title} <span class="db-tab-n ${p.cls}">${p.items.length}</span></div>
+                    <div class="db-pane-head">${p.title} <span class="db-tab-n ${p.cls}">${p.items.length}</span></div>
                     ${miniList(p.items.slice(0, DASH_LIMIT), p.empty, p.done)}
                     ${p.items.length ? `<button type="button" class="db-more" onclick="TRUI.openRegistry('${p.key}')">
                         ดูทั้งหมด ${p.items.length.toLocaleString()} รายการ ›</button>` : ''}
@@ -333,7 +333,7 @@
         const list = $('tr-reg-list');
         if (!state.list.length) {
             list.innerHTML = `<div class="tr-empty">ยังไม่มีข้อมูลหม้อแปลง —
-                <button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.openImport()">📥 นำเข้าข้อมูล</button></div>`;
+                <button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.openImport()">นำเข้าข้อมูล</button></div>`;
             return;
         }
         if (!items.length) { list.innerHTML = '<p class="tr-empty">ไม่พบรายการที่ตรงกับเงื่อนไข</p>'; return; }
@@ -354,19 +354,19 @@
         const sub = [t.location && t.location !== t.name ? t.location : '', t.businessType, t.subGroup]
             .filter(Boolean).join(' · ');
         return `<tr>
-            <td data-label="สถานะ"><span class="tr-badge ${st.cls}">${st.icon} ${st.label}</span>
-                ${t.needsReview ? '<span class="tr-badge tr-st-review" title="' + esc((t.reviewReasons || []).join(', ')) + '">⚠️ ตรวจสอบ</span>' : ''}
+            <td data-label="สถานะ"><span class="tr-badge ${st.cls}">${st.label}</span>
+                ${t.needsReview ? '<span class="tr-badge tr-st-review" title="' + esc((t.reviewReasons || []).join(', ')) + '">ต้องตรวจสอบ</span>' : ''}
                 ${contactBadge(t)}
-                ${t.noticeSentAt && (!t.lastMaintenance || t.noticeSentAt > t.lastMaintenance) ? '<span class="tr-badge tr-st-sent">📨 แจ้ง ' + thDate(t.noticeSentAt) + '</span>' : ''}</td>
+                ${t.noticeSentAt && (!t.lastMaintenance || t.noticeSentAt > t.lastMaintenance) ? '<span class="tr-badge tr-st-sent">แจ้งแล้ว ' + thDate(t.noticeSentAt) + '</span>' : ''}</td>
             <td data-label="PEA / CA"><strong>${esc(t.peaNo || '—')}</strong><div class="tr-muted">${esc(t.ca)}</div>
-                ${t.ca && state.caCount && state.caCount.get(t.ca) > 1 ? `<div class="tr-ca-multi" title="CA เดียวกันมีหม้อแปลงหลายลูก — แจ้งวาระรวมในหนังสือฉบับเดียวได้">🔗 CA นี้มี ${state.caCount.get(t.ca)} ลูก</div>` : ''}</td>
+                ${t.ca && state.caCount && state.caCount.get(t.ca) > 1 ? `<div class="tr-ca-multi" title="CA เดียวกันมีหม้อแปลงหลายลูก — แจ้งวาระรวมในหนังสือฉบับเดียวได้">CA นี้มี ${state.caCount.get(t.ca)} ลูก</div>` : ''}</td>
             <td data-label="ผู้ใช้ไฟ"><div class="tr-name">${esc(t.name || '-')}</div><div class="tr-muted">${esc(sub)}</div></td>
             <td data-label="kVA">${esc(t.kva || '-')}</td>
             <td data-label="บำรุงล่าสุด">${thDate(t.lastMaintenance)}</td>
             <td data-label="วาระถัดไป">${thDate(t._due.nextDue)}<div class="tr-muted">${esc(dueText(t._due))}</div></td>
             <td class="tr-actions">
-                <button type="button" class="tr-btn tr-btn-primary tr-btn-sm" onclick="TRUI.startMaintenance('${esc(t.id)}')">🔧 บำรุงรักษา</button>
-                <button type="button" class="tr-btn tr-btn-sm" onclick="TRLetters.openNotice('${esc(t.id)}')" title="ออกหนังสือแจ้งถึงวาระ">📄 แจ้งวาระ</button>
+                <button type="button" class="tr-btn tr-btn-primary tr-btn-sm" onclick="TRUI.startMaintenance('${esc(t.id)}')">บำรุงรักษา</button>
+                <button type="button" class="tr-btn tr-btn-sm" onclick="TRLetters.openNotice('${esc(t.id)}')" title="ออกหนังสือแจ้งถึงวาระ">แจ้งวาระ</button>
                 <button type="button" class="tr-btn tr-btn-sm" onclick="TRUI.openDetail('${esc(t.id)}')">รายละเอียด</button>
             </td>
         </tr>`;
@@ -385,7 +385,7 @@
 
     function contactOptions(cur) {
         const c = contactOf({ customerStatus: cur });
-        const opts = [['', '— ยังไม่ได้แจ้ง —']].concat(CONTACT.map(x => [x.v, `${x.icon} ${x.v}`]));
+        const opts = [['', '— ยังไม่ได้แจ้ง —']].concat(CONTACT.map(x => [x.v, x.v]));
         if (c && !CONTACT.includes(c)) opts.push([c.v, c.v]);
         return opts.map(([v, l]) => `<option value="${esc(v)}" ${(c ? c.v : '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
     }
@@ -401,13 +401,13 @@
         m.querySelector('.tr-modal-title').textContent = isNew ? 'เพิ่มหม้อแปลง' : `หม้อแปลง ${t.peaNo || t.id}`;
         m.querySelector('.tr-modal-body').innerHTML = `
             ${isNew ? '' : `<div class="tr-detail-status">
-                <span class="tr-badge ${STATUS[d.status].cls}">${STATUS[d.status].icon} ${STATUS[d.status].label}</span>
+                <span class="tr-badge ${STATUS[d.status].cls}">${STATUS[d.status].label}</span>
                 <span>วาระถัดไป: <strong>${thDate(d.nextDue)}</strong> ${esc(dueText(d))}</span>
                 <span class="tr-muted">(คิดจาก${esc(d.basis)})</span>
                 ${contactBadge(t)}
-                ${t.noticeSentAt ? `<span class="tr-muted">📨 แจ้งวาระล่าสุด ${thDate(t.noticeSentAt)}${t.noticeNo ? ' (' + esc(t.noticeNo) + ')' : ''}</span>` : ''}
+                ${t.noticeSentAt ? `<span class="tr-muted">แจ้งวาระล่าสุด ${thDate(t.noticeSentAt)}${t.noticeNo ? ' (' + esc(t.noticeNo) + ')' : ''}</span>` : ''}
             </div>`}
-            ${t.needsReview ? `<div class="tr-warn">⚠️ ข้อมูลจากชีตต้องตรวจสอบ: ${esc((t.reviewReasons || []).join(', '))}</div>` : ''}
+            ${t.needsReview ? `<div class="tr-warn">ข้อมูลจากชีตต้องตรวจสอบ: ${esc((t.reviewReasons || []).join(', '))}</div>` : ''}
             <form id="tr-edit-form" class="tr-edit-grid">
                 <label>กลุ่ม
                     <select name="group">${Object.keys(C.GROUPS).map(g =>
@@ -422,16 +422,16 @@
                             t[k] === null || t[k] === undefined || t[k] === '' ? '' : (type === 'beYear' ? Number(t[k]) + 543 : t[k]))}">
                     </label>`).join('')}
                 <label class="tr-check span-2"><input type="checkbox" name="active" ${t.active !== false ? 'checked' : ''}> ใช้งานอยู่ (นำไปคิดวาระ)</label>
-                ${t.needsReview ? '<label class="tr-check span-2"><input type="checkbox" name="reviewed"> ตรวจสอบข้อมูลแล้ว (เอาเครื่องหมาย ⚠️ ออก)</label>' : ''}
+                ${t.needsReview ? '<label class="tr-check span-2"><input type="checkbox" name="reviewed"> ตรวจสอบข้อมูลแล้ว (เอาเครื่องหมาย "ต้องตรวจสอบ" ออก)</label>' : ''}
             </form>
             ${t.relatedCAs && t.relatedCAs.length ? `<div class="tr-muted">CA ที่ใช้หม้อแปลงร่วม: ${t.relatedCAs.map(r => esc(r.ca + ' ' + r.name)).join(', ')}</div>` : ''}
             ${t.source ? `<div class="tr-muted">ที่มา: ${esc(t.source)}</div>` : ''}
             <div id="tr-detail-history" class="tr-detail-history"></div>`;
         m.querySelector('.tr-modal-foot').innerHTML = `
-            ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.startMaintenance('${esc(t.id)}')">🔧 บันทึกการบำรุงรักษา</button>
-                <button type="button" class="tr-btn" onclick="TRLetters.openNotice('${esc(t.id)}')">📄 หนังสือแจ้งวาระ</button>`}
-            <button type="button" class="tr-btn" onclick="TRUI.saveDetail('${esc(t.id)}')">💾 บันทึกข้อมูล</button>
-            ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-danger" onclick="TRUI.remove('${esc(t.id)}')">🗑️ ลบออกจากทะเบียน</button>`}
+            ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.startMaintenance('${esc(t.id)}')">บันทึกการบำรุงรักษา</button>
+                <button type="button" class="tr-btn" onclick="TRLetters.openNotice('${esc(t.id)}')">ออกหนังสือแจ้งวาระ</button>`}
+            <button type="button" class="tr-btn" onclick="TRUI.saveDetail('${esc(t.id)}')">บันทึกข้อมูล</button>
+            ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-danger" onclick="TRUI.remove('${esc(t.id)}')">ลบออกจากทะเบียน</button>`}
             <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('tr-detail-modal')">ปิด</button>`;
         m.classList.add('show');
         if (!isNew && t.peaNo) loadRecordHistory(t.peaNo);
@@ -448,8 +448,8 @@
             box.innerHTML = '<h4>ประวัติที่บันทึกในแอป</h4>' + (recs.length
                 ? '<ul class="tr-mini">' + recs.map(r => `<li onclick="TRUI.openRecord(${Number(r.id)})">
                     <div class="tr-mini-main"><strong>${esc((r.data && r.data['sign-date']) ? thDate(r.data['sign-date']) : r.date)}</strong>
-                    <span>${esc(r.location || '')}${r.completionLetterAt ? ' · 📨 ออกหนังสือแล้ว ' + thDate(r.completionLetterAt) : ''}</span></div>
-                    <button type="button" class="tr-btn tr-btn-sm" onclick="event.stopPropagation();TRLetters.openCompletion(${Number(r.id)}, '${esc(peaNo)}')">📄 หนังสือแจ้งค่าใช้จ่าย</button></li>`).join('') + '</ul>'
+                    <span>${esc(r.location || '')}${r.completionLetterAt ? ' · ออกหนังสือแล้ว ' + thDate(r.completionLetterAt) : ''}</span></div>
+                    <button type="button" class="tr-btn tr-btn-sm" onclick="event.stopPropagation();TRLetters.openCompletion(${Number(r.id)}, '${esc(peaNo)}')">หนังสือแจ้งค่าใช้จ่าย</button></li>`).join('') + '</ul>'
                 : '<p class="tr-empty-sm">ยังไม่มีบันทึกในแอป</p>');
         } catch (e) {
             box.innerHTML = '';
@@ -649,7 +649,7 @@
             });
             await saveTransformer(updated);
             toast(`อัปเดตวาระหม้อแปลง ${t.peaNo}: ครั้งถัดไป ${thDate(updated._due.nextDue)}`,
-                { label: '📄 ออกหนังสือแจ้งค่าใช้จ่าย', run: () => window.TRLetters && TRLetters.openCompletion(record.id, t.id) });
+                { label: 'ออกหนังสือแจ้งค่าใช้จ่าย', run: () => window.TRLetters && TRLetters.openCompletion(record.id, t.id) });
         } catch (e) {
             console.error('อัปเดตทะเบียนหม้อแปลงไม่สำเร็จ:', e);
         }
@@ -720,7 +720,7 @@
                 ${skipped ? `<p class="tr-muted">ข้าม ${skipped} รายการที่เคยลบออกจากทะเบียนแล้ว</p>` : ''}
                 <p class="tr-muted">อ่านจากแท็บ: ${esc(parsed.sheetsUsed.join(', '))}.
                     หม้อแปลงที่มีในแอปแล้ว: ข้อมูลที่แก้ไขในแอปจะไม่ถูกทับ ชีตเติมให้เฉพาะช่องที่ว่าง และใช้วันบำรุงรักษาล่าสุดที่ใหม่กว่า</p>
-                ${review.length ? `<details class="tr-review"><summary>⚠️ ${review.length} รายการต้องตรวจสอบภายหลัง (นำเข้าได้ แล้วแก้ในแอป)</summary>
+                ${review.length ? `<details class="tr-review"><summary>${review.length} รายการต้องตรวจสอบภายหลัง (นำเข้าได้ แล้วแก้ในแอป)</summary>
                     <table class="tr-table tr-table-compact"><tbody>${review.map(t => `<tr>
                         <td>${esc(t.peaNo || '—')}</td><td>${esc(t.name)}</td>
                         <td class="tr-muted">${esc(t.reviewReasons.join(', '))}</td><td class="tr-muted">${esc(t.source)}</td></tr>`).join('')}
@@ -868,7 +868,7 @@
                 ${updates.length ? `<ul class="tr-mini">${updates.map(t => `<li onclick="TRUI.openDetail('${esc(t.id)}')">
                     <div class="tr-mini-main"><strong>${esc(t.peaNo)}</strong><span>${esc(t.name || t.location)}</span></div>
                     <div class="tr-mini-side tr-st-ok">${thDate(t.lastMaintenance)}</div></li>`).join('')}</ul>` : ''}
-                ${um.length ? `<h4 style="margin:1rem 0 .3rem;color:var(--primary-color)">⚠️ ${um.length} หม้อแปลงในประวัติที่ไม่มีในทะเบียน</h4>
+                ${um.length ? `<h4 style="margin:1rem 0 .3rem;color:var(--primary-color)">${um.length} หม้อแปลงในประวัติที่ไม่มีในทะเบียน</h4>
                     <p class="tr-muted">อาจเป็นหม้อแปลงที่ไม่อยู่ในชีต หรือพิมพ์เลข PEA ไม่ตรงกัน — กดที่รายการเพื่อเปิดบันทึกเดิม
                     หรือกด "เพิ่มเข้าทะเบียน" เพื่อสร้างหม้อแปลงจากข้อมูลในบันทึก</p>
                     <ul class="tr-mini">${um.map(u => `<li onclick="TRUI.openRecord(${Number(u.rec.id)})">
@@ -907,6 +907,19 @@
         }
     }
 
+    // ---------- กันบีบนิ้วซูมทั้งหน้า (Safari iOS ไม่สน user-scalable=no) ----------
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev =>
+        document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+    document.addEventListener('touchmove', e => {
+        if (e.touches && e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', e => {           // กันแตะสองครั้งแล้วซูม
+        const now = Date.now();
+        if (now - lastTouchEnd < 300 && !(e.target.closest && e.target.closest('input,textarea,select'))) e.preventDefault();
+        lastTouchEnd = now;
+    }, { passive: false });
+
     // ---------- ผูกเหตุการณ์ ----------
     function bind() {
         const q = $('tr-reg-search');
@@ -914,7 +927,7 @@
         const cts = $('tr-reg-contact');
         if (cts) {
             cts.innerHTML = '<option value="all">ทุกสถานะการติดต่อ</option><option value="none">ยังไม่ได้แจ้ง</option>' +
-                CONTACT.map(x => `<option value="${esc(x.v)}">${x.icon} ${esc(x.v)}</option>`).join('');
+                CONTACT.map(x => `<option value="${esc(x.v)}">${esc(x.v)}</option>`).join('');
             cts.addEventListener('change', () => { state.contact = cts.value; renderRegistry(); });
         }
         const g = $('tr-reg-group');

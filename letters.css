@@ -95,6 +95,7 @@
     .lt-logo-space { border: 0 !important; margin-left: -10px; width: 108px; height: 100px; }
     .lt-logo-space span, .lt-attach-note { display: none !important; }
     #print-container.lt-after { break-before: page; page-break-before: always; }
+    #print-container .lt-form-part + .lt-form-part { break-before: page; page-break-before: always; }
     /* กระชับให้ลงหน้าเดียว (พื้นที่พิมพ์ ~1060px) */
     .lt-sheet { font-size: 16pt !important; line-height: 1.12 !important; }
     .lt-sign { margin-top: 24px; }

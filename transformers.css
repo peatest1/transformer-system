@@ -315,3 +315,36 @@ body { min-height: 100vh; min-height: 100dvh; }
 @media print { html { background: #fff !important; } }
 .tr-ct-done { background: #E3F4E8; color: #1E6B3A; }
 .tr-ca-multi { display: inline-block; margin-top: 0.2rem; font-size: 0.72rem; font-weight: 600; color: #5B3B80; background: #F1EAF8; border-radius: 6px; padding: 0.05rem 0.4rem; }
+
+/* ===== ไอคอนเส้น (แทนอิโมจิ) + จุดสีสถานะ ===== */
+.ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor;
+      stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.hs-bn-ic { display: inline-flex; }
+.hs-bn-ic .ic { width: 22px; height: 22px; }
+.hs-logout { display: inline-flex; align-items: center; justify-content: center; }
+.hs-logout .ic { width: 18px; height: 18px; }
+.hs-navlink { display: inline-flex; align-items: center; gap: 0.4rem; }
+.tr-kpi-ic .ic { width: 20px; height: 20px; color: var(--accent, #3D2352); }
+.tr-dot { display: inline-block; width: 0.55em; height: 0.55em; border-radius: 50%; background: currentColor;
+          margin-right: 0.4em; vertical-align: 0.08em; font-style: normal; }
+.tr-dot.tr-st-done { color: #3E8E5C; }
+.tr-badge[class*="tr-st-"]::before { content: ''; display: inline-block; width: 0.5em; height: 0.5em; border-radius: 50%;
+          background: currentColor; margin-right: 0.35em; vertical-align: 0.08em; }
+.lt-print-btn { display: inline-flex; align-items: center; gap: 0.4rem; }
+.lt-cust-search { width: 100%; box-sizing: border-box; padding: 0.6rem 0.75rem; margin: 0.4rem 0 0.6rem;
+          border: 1px solid var(--border-color); border-radius: 8px; font: inherit; }
+.lt-cust-list { display: flex; flex-direction: column; gap: 0.4rem; }
+.lt-pick-main small .tr-badge { font-size: 0.72rem; padding: 0.05rem 0.4rem; margin-right: 0.2rem; }
+
+/* ไม่ให้บีบนิ้วซูมทั้งหน้า (ยังเลื่อนได้ปกติ) */
+html { touch-action: pan-x pan-y; }
+
+/* ===== จอ PC: คอลัมน์สถานะไม่กินที่ วันที่ไม่ตัดบรรทัด ===== */
+@media (min-width: 761px) {
+    .tr-table:not(.tr-table-compact) td:first-child { width: 150px; }
+    .tr-table:not(.tr-table-compact) td:first-child .tr-badge { margin: 0 0.2rem 0.25rem 0; }
+    .tr-table:not(.tr-table-compact) th:nth-child(5), .tr-table:not(.tr-table-compact) th:nth-child(6),
+    .tr-table:not(.tr-table-compact) td[data-label="บำรุงล่าสุด"],
+    .tr-table:not(.tr-table-compact) td[data-label="วาระถัดไป"] { white-space: nowrap; }
+    .tr-table:not(.tr-table-compact) td.tr-actions { white-space: nowrap; width: 1%; }
+}

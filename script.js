@@ -776,9 +776,20 @@ async function loadHistoryRecord(id, options = {}) {
         }
     }
 
+    // ปริ้นจากหน้าประวัติ: พิมพ์เฉพาะ "บันทึกผลการบำรุงรักษา" ของบันทึกนั้น
+    // (ไม่บันทึกซ้ำ ไม่เปลี่ยนสถานะ ไม่มีใบปะหน้า — ใบปะหน้าใช้ปุ่ม "พิมพ์ใบปะหน้าค่าใช้จ่าย")
     async function printHistoryRecord(id) {
+        let sig = '';
+        try {
+            const snap = await db.collection(HISTORY_COLLECTION).doc(String(id)).get();
+            if (snap.exists) sig = snap.data().signature || '';
+        } catch (e) { console.error(e); }
         await loadHistoryRecord(id, { skipNavigate: true });
-        generatePrintView();
+        const html = buildRecordPrintHTML(sig);
+        currentEditingRecordId = null;
+        clearAllForm();
+        if (typeof window.restoreCostState === 'function') window.restoreCostState({});
+        printRecordHTML(html);
     }
 
     async function renderHistory() {

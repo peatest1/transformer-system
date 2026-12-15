@@ -592,6 +592,107 @@
         renderEditor();
     }
 
+
+    // =================================================================
+    // พิมพ์ใบปะหน้าค่าใช้จ่ายต่างหาก: เลือกบันทึกการบำรุงรักษาได้ 1 หรือหลายเครื่อง
+    // (เลือกลูกหนึ่งแล้ว ลูกที่ CA เดียวกันจะขึ้นมาด้านบนให้ติ๊กเพิ่ม)
+    // =================================================================
+    let coverState = null;
+    async function openCover(preRecordIds) {
+        await TRUI.load();
+        const hm = $('history-modal');
+        if (hm) { hm.classList.remove('show'); hm.style.display = 'none'; hm.style.visibility = 'hidden'; }
+        let recs = [];
+        try {
+            const snap = await db.collection('transformer_history').get();
+            recs = snap.docs.map(d => d.data()).filter(r => r && r.id);
+        } catch (e) { console.error(e); alert('โหลดประวัติการบำรุงรักษาไม่สำเร็จ'); return; }
+        const entries = recs.map(r => {
+            const d = r.data || {};
+            const pea = C.normalizePea(r.peaId || d['trans-id']) || r.peaId || '';
+            const tr = (pea && TRUI.find(pea)) || null;
+            const name = (tr && tr.name) || r.location || d.location || '';
+            return {
+                rec: r, tr, pea, date: recDate(r), name,
+                key: tr ? customerKey(tr) : 'P:' + pea,
+                ca: (tr && tr.ca) || '',
+                text: [pea, name, tr && tr.location, tr && tr.ca, r.location].join(' ').toLowerCase()
+            };
+        }).sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.rec.id - a.rec.id));
+        const pre = new Set((preRecordIds || []).map(String));
+        coverState = { entries, picked: new Set(entries.filter(e => pre.has(String(e.rec.id))).map(e => String(e.rec.id))), query: '' };
+
+        let m = $('lt-cover-modal');
+        if (!m) {
+            m = document.createElement('div');
+            m.id = 'lt-cover-modal';
+            m.className = 'tr-modal';
+            m.innerHTML = `<div class="tr-modal-box">
+                <div class="tr-modal-head"><h3 class="tr-modal-title">พิมพ์ใบปะหน้าแจ้งค่าใช้จ่าย</h3>
+                    <button type="button" class="tr-modal-x" onclick="TRUI.closeModal('lt-cover-modal')">✕</button></div>
+                <div class="tr-modal-body">
+                    <p class="tr-muted">เลือกบันทึกการบำรุงรักษาที่จะรวมในใบปะหน้าฉบับเดียว — 1 เครื่อง หรือหลายเครื่องของผู้ใช้ไฟรายเดียวกัน (คิดค่าใช้จ่ายรวม พร้อมแนบบันทึกผลทุกเครื่อง)</p>
+                    <input type="search" class="lt-cust-search lt-cover-search" placeholder="ค้นหา PEA, ชื่อผู้ใช้ไฟ, CA...">
+                    <div class="lt-cust-list lt-cover-list"></div>
+                </div>
+                <div class="tr-modal-foot">
+                    <button type="button" class="tr-btn tr-btn-primary lt-cover-go" onclick="TRLetters.coverGo()">ออกใบปะหน้า</button>
+                    <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('lt-cover-modal')">ยกเลิก</button>
+                </div></div>`;
+            m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
+            m.querySelector('.lt-cover-search').addEventListener('input', e => { coverState.query = e.target.value.trim().toLowerCase(); renderCoverList(); });
+            m.querySelector('.lt-cover-list').addEventListener('change', e => {
+                const el = e.target;
+                if (!el || el.type !== 'checkbox') return;
+                if (el.checked) coverState.picked.add(el.value); else coverState.picked.delete(el.value);
+                renderCoverList();
+            });
+            document.body.appendChild(m);
+        }
+        m.querySelector('.lt-cover-search').value = '';
+        renderCoverList();
+        document.querySelectorAll('.tr-modal.show').forEach(x => x.classList.remove('show'));
+        m.classList.add('show');
+    }
+    function renderCoverList() {
+        const box = document.querySelector('#lt-cover-modal .lt-cover-list');
+        const { entries, picked, query } = coverState;
+        const isPicked = e => picked.has(String(e.rec.id));
+        const keys = new Set(entries.filter(isPicked).map(e => e.key));
+        const chosen = entries.filter(isPicked);
+        const related = entries.filter(e => !isPicked(e) && keys.has(e.key));
+        const rest = entries.filter(e => !isPicked(e) && !keys.has(e.key) && (!query || e.text.includes(query)));
+        const LIMIT = 100;
+        const row = e => `
+            <label class="lt-pick-row">
+                <input type="checkbox" value="${esc(e.rec.id)}" ${isPicked(e) ? 'checked' : ''}>
+                <span class="lt-pick-main"><span><strong>${esc(e.pea || '—')}</strong> · ${esc(e.name)}</span>
+                    <small>บำรุงรักษา ${esc(fullDate(e.date))}${e.rec.completionLetterAt ? ' · ออกใบปะหน้าแล้ว ' + esc(fullDate(e.rec.completionLetterAt)) : ''}</small>
+                    ${e.ca ? `<span class="lt-pick-sub">CA ${esc(e.ca)}</span>` : ''}</span>
+            </label>`;
+        box.innerHTML =
+            (chosen.length ? `<div class="lt-pick-head">เลือกแล้ว ${chosen.length} เครื่อง</div>${chosen.map(row).join('')}` : '') +
+            (related.length ? `<div class="lt-pick-head lt-pick-head2">ผู้ใช้ไฟ/CA เดียวกัน — ติ๊กเพิ่มเพื่อคิดค่าใช้จ่ายรวมในฉบับเดียว</div>${related.map(row).join('')}` : '') +
+            `<div class="lt-pick-head lt-pick-head2">${chosen.length ? 'บันทึกอื่น' : 'บันทึกการบำรุงรักษา (ล่าสุดก่อน)'}</div>` +
+            rest.slice(0, LIMIT).map(row).join('') +
+            (rest.length > LIMIT ? `<p class="tr-muted">แสดง ${LIMIT} จาก ${rest.length} รายการ — พิมพ์ค้นหาเพื่อหาเพิ่ม</p>` : '') +
+            (!rest.length && !chosen.length ? '<p class="tr-empty-sm">ไม่พบบันทึกการบำรุงรักษา</p>' : '');
+        const b = document.querySelector('#lt-cover-modal .lt-cover-go');
+        if (b) { b.textContent = chosen.length ? `ออกใบปะหน้า 1 ฉบับ (${chosen.length} เครื่อง)` : 'เลือกอย่างน้อย 1 เครื่อง'; b.disabled = !chosen.length; }
+    }
+    async function coverGo() {
+        if (!coverState || !coverState.picked.size) return;
+        const chosen = coverState.entries.filter(e => coverState.picked.has(String(e.rec.id)))
+            .sort((a, b) => String(a.pea).localeCompare(String(b.pea)) || String(a.date).localeCompare(String(b.date)));
+        TRUI.closeModal('lt-cover-modal');
+        await startCompletion(chosen.map(e => ({ rec: e.rec, tr: e.tr, pea: e.pea, date: e.date || C.todayISO() })));
+    }
+    // จากหน้าใบปะหน้า: เพิ่ม/เปลี่ยนเครื่องที่รวมในฉบับ
+    function editCoverItems() {
+        const L = st.letters[0];
+        openCover(((L && L.items) || []).map(x => x.recordId).filter(Boolean));
+    }
+
     // แบบฟอร์ม "บันทึกผลการบำรุงรักษาหม้อแปลง" ของแอปเดิม (script.js) สำหรับพิมพ์แนบท้ายหนังสือ
     // โหลดบันทึกลงฟอร์มชั่วคราว สร้าง HTML แล้วล้างฟอร์มคืน
     async function buildFormHtml(rec) {
@@ -818,6 +919,7 @@
         } else {
             specific = `
                 <label class="lt-f span-2">เรียน<input type="text" data-l="to" value="${esc(L.to)}"></label>
+                <div class="lt-f span-2"><button type="button" class="tr-btn tr-btn-sm" onclick="TRLetters.editCoverItems()">เพิ่ม/เปลี่ยนหม้อแปลงในใบปะหน้า (ตอนนี้ ${esc(L.count)} เครื่อง)</button></div>
                 <label class="lt-f span-2">ชื่อเจ้าของหม้อแปลง (ในเนื้อความ)<input type="text" data-l="customer" value="${esc(L.customer)}"></label>
                 ${L.count > 1 || L.dateText
                     ? `<label class="lt-f span-2">วันที่บำรุงรักษา (ข้อความ)<input type="text" data-l="dateText" value="${esc(L.dateText)}"></label>`
@@ -1087,6 +1189,6 @@
 
     window.TRLetters = {
         openNotice, openNoticeBulk, openCompletion, printLetters, addCost, removeCost, resetTexts, close,
-        openPrices, savePrices, pickGo, custGo, recGo, bahtText, datesText, tierFor, _td: td
+        openPrices, savePrices, pickGo, custGo, recGo, openCover, coverGo, editCoverItems, bahtText, datesText, tierFor, _td: td
     };
 })();

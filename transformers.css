@@ -256,7 +256,9 @@
 body { padding-top: env(safe-area-inset-top, 0px); }
 body::before {
     content: ''; position: fixed; top: 0; left: 0; right: 0; z-index: 2000;
-    height: env(safe-area-inset-top, 0px); background: #3D2352; pointer-events: none;
+    /* อย่างน้อย 3px: Safari บน iOS 26 ดูสีจากแถบที่ "ติดขอบบนจอ" ไประบายแถบสถานะแทนหมอก
+       (กรณีที่ระบบรายงาน safe-area = 0 แผ่นนี้ก็ยังมีอยู่ให้ Safari ใช้สี) */
+    height: max(env(safe-area-inset-top, 0px), 3px); background: #3D2352; pointer-events: none;
 }
 @media print {
     body { padding-top: 0 !important; }
@@ -348,3 +350,15 @@ html { touch-action: pan-x pan-y; }
     .tr-table:not(.tr-table-compact) td[data-label="วาระถัดไป"] { white-space: nowrap; }
     .tr-table:not(.tr-table-compact) td.tr-actions { white-space: nowrap; width: 1%; }
 }
+
+/* หน้าประวัติ: ปุ่มใบปะหน้า */
+.history-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
+.history-tools .tr-muted { font-size: 0.8rem; }
+.tr-specs { margin-top: 0.4rem; font-size: 0.82rem; line-height: 1.5; }
+
+/* ช่องเวลา (เริ่มเวลา/ถึง) บน iPhone ล้นขอบ */
+input[type="time"] { -webkit-appearance: none; appearance: none; width: 100%; max-width: 100%; min-width: 0;
+    box-sizing: border-box; display: block; min-height: 2.9rem; }
+
+#registry-page .tr-page-actions .tr-btn:last-child { grid-column: auto; }
+@media (max-width: 760px) { #registry-page .tr-page-actions .tr-btn:last-child { grid-column: 1 / -1; } }

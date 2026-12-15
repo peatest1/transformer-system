@@ -26,6 +26,8 @@
 
         /* สีพื้นหลังระดับหน้า = สีที่ Safari (iOS 26) ใช้ระบายแถบเวลา/แบตเตอรี่ด้านบน */
         html { background-color: #3D2352; }
+        body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 9999; pointer-events: none;
+            height: max(env(safe-area-inset-top, 0px), 3px); background: #3D2352; }
 
         body {
             font-family: 'Sarabun', 'Arial', sans-serif;
@@ -423,7 +425,7 @@
                         <p style="font-size: 0.95rem; line-height: 1.6;">✨ สร้างบัญชีใหม่เพื่อเข้าใช้งานระบบบำรุงรักษาหม้อแปลง</p>
                     </div>
                     <div style="background: rgba(255, 255, 255, 0.15); padding: 1.2rem; border-radius: 12px; margin-bottom: 1rem;">
-                        <p style="font-size: 0.95rem; line-height: 1.6;">🔐 ยืนยันอีเมลผ่าน OTP เพื่อความปลอดภัย</p>
+                        <p style="font-size: 0.95rem; line-height: 1.6;">ยืนยันอีเมลผ่าน OTP เพื่อความปลอดภัย</p>
                     </div>
                     <div style="background: rgba(255, 255, 255, 0.15); padding: 1.2rem; border-radius: 12px;">
                         <p style="font-size: 0.95rem; line-height: 1.6;">📊 เข้าใช้งานระบบจัดการข้อมูลได้สมบูรณ์</p>
@@ -492,7 +494,7 @@
     <!-- OTP VERIFICATION MODAL -->
     <div class="modal" id="verificationModal">
         <div class="modal-content">
-            <h2>✉️ ยืนยันอีเมล</h2>
+            <h2>ยืนยันอีเมล</h2>
             <p>เราได้ส่งรหัส OTP 6 หลักไปยัง<br><strong id="verifyEmail"></strong></p>
 
             <div class="otp-inputs" id="otpInputs">

@@ -27,6 +27,8 @@
 
         /* สีพื้นหลังระดับหน้า = สีที่ Safari (iOS 26) ใช้ระบายแถบเวลา/แบตเตอรี่ด้านบน */
         html { background-color: #3D2352; }
+        body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 9999; pointer-events: none;
+            height: max(env(safe-area-inset-top, 0px), 3px); background: #3D2352; }
 
         body {
             font-family: 'Sarabun', 'Arial', sans-serif;
@@ -395,7 +397,7 @@
                         <a onclick="showForgotPassword(event)">ลืมรหัสผ่าน?</a>
                     </div>
 
-                    <button type="submit" class="submit-btn">🔓 เข้าสู่ระบบ</button>
+                    <button type="submit" class="submit-btn">เข้าสู่ระบบ</button>
                 </form>
 
                 <div class="signup-link">
@@ -408,7 +410,7 @@
         <div class="right-section">
             <div class="section-content">
                 <div class="info-box">
-                    <h3>📱 ยังไม่มีบัญชี?</h3>
+                    <h3>ยังไม่มีบัญชี?</h3>
                     <p>สร้างบัญชีใหม่เพื่อเข้าใช้งานระบบบำรุงรักษาหม้อแปลง ลงทะเบียนเพื่อเพิ่มประสิทธิภาพการทำงาน</p>
                 </div>
 
@@ -418,7 +420,7 @@
                 </div>
 
                 <div class="info-box">
-                    <h3>🔒 ความปลอดภัย</h3>
+                    <h3>ความปลอดภัย</h3>
                     <p>ข้อมูลของคุณถูกปกป้องอย่างปลอดภัยด้วยการเข้ารหัส Firebase</p>
                 </div>
 
@@ -466,7 +468,6 @@
             const password = document.getElementById('loginPassword').value;
 
             console.log('📧 Email:', email);
-            console.log('🔐 Password:', password.substring(0, 3) + '***');
 
             if (!isValidEmail(email)) {
                 console.log('❌ Email invalid');

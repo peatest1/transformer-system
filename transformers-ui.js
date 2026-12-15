@@ -437,6 +437,8 @@
             </form>
             ${t.relatedCAs && t.relatedCAs.length ? `<div class="tr-muted">CA ที่ใช้หม้อแปลงร่วม: ${t.relatedCAs.map(r => esc(r.ca + ' ' + r.name)).join(', ')}</div>` : ''}
             ${t.source ? `<div class="tr-muted">ที่มา: ${esc(t.source)}</div>` : ''}
+            ${t.specs && Object.keys(SPEC_LABELS).some(k => t.specs[k]) ? `<div class="tr-muted tr-specs">ข้อมูลจากการบันทึกล่าสุด: ${
+                Object.keys(SPEC_LABELS).filter(k => t.specs[k]).map(k => esc(SPEC_LABELS[k] + ' ' + t.specs[k])).join(' · ')}</div>` : ''}
             <div id="tr-detail-history" class="tr-detail-history"></div>`;
         m.querySelector('.tr-modal-foot').innerHTML = `
             ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.startMaintenance('${esc(t.id)}')">บันทึกการบำรุงรักษา</button>
@@ -555,8 +557,29 @@
         fillFormFrom(t);
     }
 
+    // ข้อมูลหม้อแปลงในฟอร์ม ข้อ 1 ที่ไม่ค่อยเปลี่ยน — จำไว้ในทะเบียน (t.specs) รอบหน้าเติมให้เอง
+    const SPEC_FIELDS = ['pea-branch', 'ser-no', 'manufacturer', 'year-mfg', 'size-kva', 'system-kv',
+        'vector-group', 'tap-position', 'hv-amp', 'lv-amp'];
+    const SPEC_LABELS = { 'ser-no': 'SER.NO', manufacturer: 'ผู้ผลิต', 'year-mfg': 'ปีที่ผลิต', 'system-kv': 'ระบบ',
+        'vector-group': 'เวคเตอร์กรุ๊ป', 'tap-position': 'แท็ปแรงสูง', 'hv-amp': 'พิกัดแรงสูง', 'lv-amp': 'พิกัดแรงต่ำ' };
+    function specsFromRecord(data) {
+        const out = {};
+        SPEC_FIELDS.forEach(k => { const v = String(data[k] || '').trim(); if (v) out[k] = v; });
+        return out;
+    }
+    // หน้า 5 (รายละเอียดการคิดค่าใช้จ่าย): ชื่อผู้ใช้ไฟ + หมายเลขผู้ใช้ไฟ (CA) จากทะเบียน
+    function fillCostOwner(t, force) {
+        const o = $('cost-owner'), n = $('cost-owner-no');
+        const name = t.name || t.location || '';
+        if (o && name && (force || !o.value.trim())) o.value = name;
+        if (n && t.ca && (force || !n.value.trim())) n.value = t.ca;
+    }
+
     function fillFormFrom(t) {
         state.currentId = t.id;
+        const sp = t.specs || {};
+        SPEC_FIELDS.forEach(k => setField(k, sp[k]));
+        fillCostOwner(t, true);
         setField('location', t.location && t.name && !t.location.includes(t.name) ? `${t.name} (${t.location})` : (t.location || t.name));
         setField('trans-id', t.peaNo);
         setField('pea-branch', t.branch);
@@ -653,7 +676,11 @@
             state.currentId = null;
             if (!t) return;    // หม้อแปลงไม่อยู่ในทะเบียน — ไม่ต้องทำอะไร
             const doneDate = data['sign-date'] || C.todayISO();
+            const specs = Object.assign({}, t.specs || {}, specsFromRecord(data));
             const updated = Object.assign({}, t, {
+                specs,
+                kva: specs['size-kva'] && !isNaN(Number(specs['size-kva'])) ? Number(specs['size-kva']) : t.kva,
+                branch: specs['pea-branch'] || t.branch,
                 lastMaintenance: C.maxIso(t.lastMaintenance, doneDate),
                 lastRecordId: record.id,
                 // บันทึกบำรุงรักษาแล้ว → สถานะการติดต่ออัปเดตเอง (รอบหน้าพอแจ้งวาระจะกลับเป็น "รอการตอบรับ")
@@ -952,6 +979,12 @@
             m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
         });
         attachSuggest('trans-id', false);
+        const next = $('btn-next');
+        if (next) next.addEventListener('click', () => {
+            const pea = C.normalizePea(($('trans-id') || {}).value);
+            const t = (state.currentId && findById(state.currentId)) || (pea && findById(pea));
+            if (t && (!pea || t.peaNo === pea)) fillCostOwner(t, false);
+        });
         attachSuggest('location', true);
         // หน้าแรกเปิดอยู่แล้วตอนโหลด → วาดแดชบอร์ด
         setTimeout(renderDashboard, 300);

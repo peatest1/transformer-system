@@ -688,6 +688,7 @@
                 <button type="button" class="tr-btn" onclick="TRUI.syncFromHistory()">ดึงจากประวัติ</button>
                 <button type="button" class="tr-btn" onclick="TRUI.exportExcel()">ส่งออก Excel</button>
                 <button type="button" class="tr-btn" onclick="TRLetters.openNoticeBulk()" title="เลือกผู้ใช้ไฟ/CA ที่จะออกหนังสือแจ้งวาระ">ออกหนังสือแจ้งวาระ</button>
+                <button type="button" class="tr-btn" onclick="TRLetters.openCover()" title="เลือกบันทึกการบำรุงรักษา 1 หรือหลายเครื่อง แล้วออกใบปะหน้าแจ้งค่าใช้จ่าย">ใบปะหน้าค่าใช้จ่าย</button>
                 <button type="button" class="tr-btn" onclick="TRLetters.openPrices()" title="ราคาค่าบำรุงรักษาและ Service Package ตามขนาดหม้อแปลง">ตั้งค่าราคา</button>
             </div>
         </header>
@@ -757,6 +758,8 @@
                 <span class="close-modal" id="close-history">&times;</span>
             </div>
             <div class="modal-body">
+                <div class="history-tools"><button type="button" class="tr-btn tr-btn-primary" onclick="TRLetters.openCover()">พิมพ์ใบปะหน้าค่าใช้จ่าย (เลือกได้หลายเครื่อง)</button>
+                    <span class="tr-muted">ปุ่มปริ้นในตาราง = พิมพ์เฉพาะบันทึกผลการบำรุงรักษา</span></div>
                 <div id="history-db-status" style="margin-bottom: 0.75rem; font-size: 0.85rem; color: var(--text-muted);"></div>
                 <table id="history-table">
                     <thead>

@@ -122,8 +122,8 @@
     .tr-kpis { grid-template-columns: repeat(4, 1fr); }
     /* PC: แสดง 3 รายการข้างกันแทนแท็บ */
     .db-tabs { display: none; }
-    .db-panes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
-    .db-pane { display: block; }
+    .db-panes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; }
+    .db-pane { display: block; min-width: 0; }
     .db-pane-head { display: block; }
 }
 
@@ -398,3 +398,5 @@ html, body { overscroll-behavior: none; }
 .hs-bn-add .hs-bn-ic .ic { width: 20px; height: 20px; stroke-width: 2.6; }
 .hs-bn-item .hs-bn-ic { height: 30px; align-items: center; justify-content: center; }
 .hs-fab { display: none !important; }
+.tr-mini-main { flex: 1 1 auto; }
+.tr-mini-side { flex: 0 0 auto; }

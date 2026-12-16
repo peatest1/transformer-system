@@ -400,3 +400,10 @@ html, body { overscroll-behavior: none; }
 .hs-fab { display: none !important; }
 .tr-mini-main { flex: 1 1 auto; }
 .tr-mini-side { flex: 0 0 auto; }
+
+/* ===== จอ PC: ใช้ความกว้างเต็มจอ (เว้นขอบพอดี ๆ) แทนกล่องกลางจอ 1200px ===== */
+@media (min-width: 1280px) {
+    .hs-main { max-width: none; padding-left: 2.5rem; padding-right: 2.5rem; }
+    #registry-page .tr-page-body { max-width: none; padding-left: 2.5rem; padding-right: 2.5rem; }
+    .db-panes { gap: 2rem; }
+}

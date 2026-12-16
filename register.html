@@ -665,7 +665,6 @@
 
             emailjs.send('service_30l4igp', 'template_ri6vx0x', templateParams)
                 .then((response) => {
-                    console.log('✅ OTP ส่งไปยังอีเมล:', email);
                 })
                 .catch((error) => {
                     console.error('❌ ส่งอีเมลล้มเหลว:', error);
@@ -724,7 +723,6 @@
                     console.error('บันทึกโปรไฟล์ลง Firestore ไม่สำเร็จ:', err);
                 }
 
-                console.log('✅ OTP verified successfully');
                 alert('✅ สมัครสมาชิกสำเร็จ! กรุณาเข้าสู่ระบบ');
                 
                 document.getElementById('verificationModal').classList.remove('show');

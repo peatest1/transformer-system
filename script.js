@@ -156,12 +156,21 @@ function displayAvatar(avatarBase64, userName) {
 // Global variable to track if we're editing an existing record
 let currentEditingRecordId = null;
 
+// แคชประวัติที่โหลดมาทำสถิติหน้าแรก — กลับหน้าแรกบ่อย ๆ จะได้ไม่อ่าน Firestore ทั้ง collection ซ้ำทุกครั้ง
+// (ประหยัดโควต้าอ่าน) ล้างแคชเมื่อบันทึก/ลบประวัติ หรือครบ 5 นาที
+let _homeStatsCache = null, _homeStatsAt = 0;
+function invalidateHistoryCache() { _homeStatsCache = null; _homeStatsAt = 0; }
+window.invalidateHistoryCache = invalidateHistoryCache;
+
 async function loadHomePageStats() {
     let records = [];
-    try {
+    if (_homeStatsCache && Date.now() - _homeStatsAt < 5 * 60 * 1000) {
+        records = _homeStatsCache;
+    } else try {
         if (db) {
             const snapshot = await db.collection(HISTORY_COLLECTION).get();
             snapshot.forEach(doc => records.push(doc.data()));
+            _homeStatsCache = records; _homeStatsAt = Date.now();
         }
     } catch (e) {
         console.error('โหลดสถิติจาก Firestore ไม่สำเร็จ:', e);
@@ -232,7 +241,7 @@ async function loadHomePageStats() {
             maintenanceCost = totalCost.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
         }
     } catch (e) {
-        console.log('Cost calc error:', e);
+        console.warn('Cost calc error:', e);
     }
     
     // อัปเดต DOM
@@ -282,7 +291,12 @@ function renderStatsChart(records) {
     const canvas = document.getElementById('stats-chart');
     if (!canvas) return;
     if (typeof Chart === 'undefined') {
-        console.error('ไม่พบไลบรารี Chart.js — กราฟสถิติจะไม่แสดงผล');
+        // Chart.js โหลดแบบ defer — ถ้ายังมาไม่ถึง รอหน้าโหลดเสร็จแล้ววาดใหม่ครั้งเดียว
+        if (document.readyState !== 'complete') {
+            window.addEventListener('load', () => renderStatsChart(records), { once: true });
+        } else {
+            console.error('ไม่พบไลบรารี Chart.js — กราฟสถิติจะไม่แสดงผล');
+        }
         return;
     }
 
@@ -699,6 +713,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
         // ใช้ doc id = record.id เดียวกัน ถ้า edit record เดิมจะเขียนทับอัตโนมัติ
         await db.collection(HISTORY_COLLECTION).doc(String(record.id)).set(record);
+        invalidateHistoryCache();
         // อัปเดตวันบำรุงรักษาล่าสุด/วาระถัดไปในทะเบียนหม้อแปลง (transformers-ui.js)
         if (typeof window.trOnMaintenanceSaved === 'function') window.trOnMaintenanceSaved(record);
     } catch (e) {
@@ -769,6 +784,7 @@ async function loadHistoryRecord(id, options = {}) {
             try {
                 if (!db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
                 await db.collection(HISTORY_COLLECTION).doc(String(id)).delete();
+                invalidateHistoryCache();
                 renderHistory();
             } catch (e) {
                 console.error('ลบประวัติไม่สำเร็จ:', e);

@@ -958,28 +958,6 @@
         }
     }
 
-    // ---- ลบรูปลายเซ็นที่เคยเก็บไว้ในประวัติ (ตอนนี้เซ็นบนกระดาษแทน) ----
-    async function stripSignatures() {
-        try {
-            await authReady();
-            const snap = await db.collection('transformer_history').get();
-            const withSig = snap.docs.filter(d => d.data() && d.data().signature);
-            if (!withSig.length) { alert('ไม่มีลายเซ็นเก่าเหลืออยู่ในประวัติแล้ว'); return; }
-            if (!confirm(`พบลายเซ็นเก่าใน ${withSig.length} บันทึก\nลบเฉพาะรูปลายเซ็นออก (ข้อมูลอื่นคงเดิม) ใช่ไหม?`)) return;
-            const del = firebase.firestore.FieldValue.delete();
-            for (let i = 0; i < withSig.length; i += 400) {
-                const batch = db.batch();
-                withSig.slice(i, i + 400).forEach(d => batch.update(d.ref, { signature: del }));
-                await batch.commit();
-            }
-            HistoryStore.invalidate();
-            toast(`ลบลายเซ็นเก่าออกจาก ${withSig.length} บันทึกแล้ว`);
-        } catch (e) {
-            console.error(e);
-            alert('ลบลายเซ็นไม่สำเร็จ: ' + e.message + permissionHelp(e));
-        }
-    }
-
     async function exportExcel() {
         try {
             await loadTransformers();
@@ -1219,7 +1197,7 @@
 
     window.TRUI = {
         openRegistry, openDetail, saveDetail, closeModal, startMaintenance, openImport, commitImport,
-        exportExcel, exportHistoryExcel, stripSignatures, renderDashboard, dashTab: setDashTab, openRecord, showPage, syncFromHistory, addUnmatched,
+        exportExcel, exportHistoryExcel, renderDashboard, dashTab: setDashTab, openRecord, showPage, syncFromHistory, addUnmatched,
         addNew: () => openDetail(''), remove: removeTransformer,
         // ใช้โดย letters.js
         load: loadTransformers, find: findById, data: () => state.list, save: saveTransformer, visible: filtered,

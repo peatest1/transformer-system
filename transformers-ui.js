@@ -154,7 +154,7 @@
     }
     async function setConfig(id, data) {
         const doc = Object.assign({}, data, { kind: 'config', updatedAt: Date.now() });
-        await db.collection(COLLECTION).doc(id).set(doc);
+        await settleWrite(db.collection(COLLECTION).doc(id).set(doc));
         state.config = state.config || {};
         state.config[id] = Object.assign({ id }, doc);
     }
@@ -165,7 +165,7 @@
         const data = stripPrivate(t);
         data.updatedAt = Date.now();
         data.deleted = false;   // เพิ่มกลับเข้าทะเบียนได้ (เลข PEA เดิมที่เคยลบ)
-        await db.collection(COLLECTION).doc(t.id).set(data, { merge: true });
+        await settleWrite(db.collection(COLLECTION).doc(t.id).set(data, { merge: true }));
         if (state.deletedIds) state.deletedIds.delete(t.id);
         const i = state.list.findIndex(x => x.id === t.id);
         withDue(t);
@@ -583,10 +583,10 @@
         const label = `${t.peaNo || t.id} ${t.name || t.location || ''}`.trim();
         if (!confirm(`ลบหม้อแปลง ${label} ออกจากทะเบียน?\n\n• ประวัติการบำรุงรักษาที่เคยบันทึกยังอยู่ครบ\n• นำเข้าจาก Google Sheet ครั้งหน้า รายการนี้จะไม่ถูกเพิ่มกลับมา\n\nถ้าแค่หยุดใช้ชั่วคราว ให้เอาเครื่องหมาย "ใช้งานอยู่" ออกแทน`)) return;
         try {
-            await db.collection(COLLECTION).doc(id).set({
+            await settleWrite(db.collection(COLLECTION).doc(id).set({
                 deleted: true, deletedAt: Date.now(), updatedAt: Date.now(),
                 deletedBy: (JSON.parse(localStorage.getItem('pea_current_user') || '{}').name) || ''
-            }, { merge: true });
+            }, { merge: true }));
             state.list = state.list.filter(x => x.id !== id);
             (state.deletedIds = state.deletedIds || new Set()).add(id);
             closeModal('tr-detail-modal');
@@ -888,6 +888,98 @@
     // =================================================================
     // 📤 ส่งออกทะเบียนเป็น Excel (ทะเบียนที่จัดรูปแล้ว)
     // =================================================================
+    // ดาวน์โหลดไฟล์ Excel โดยตั้งชื่อไฟล์เอง (ชื่อภาษาไทยติดมาครบทุกเบราว์เซอร์)
+    function downloadWorkbook(XLSX, wb, name) {
+        const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        const a = document.createElement('a');
+        a.href = url; a.download = name; a.style.display = 'none';
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    }
+
+    // ---- ส่งออกประวัติการบำรุงรักษาทั้งหมด (ใช้สำรองข้อมูล) ----
+    // ชีต 1: สรุปอ่านง่าย / ชีต 2: รายการค่าใช้จ่าย / ชีต 3: ข้อมูลดิบทุกช่องในฟอร์ม (ไว้กู้คืน)
+    async function exportHistoryExcel() {
+        try {
+            toast('กำลังเตรียมไฟล์ประวัติ...');
+            const [recs, XLSX] = await Promise.all([HistoryStore.all({ maxAge: 0 }), loadSheetJS()]);
+            await loadTransformers().catch(() => {});
+            if (!recs.length) { alert('ยังไม่มีประวัติการบำรุงรักษา'); return; }
+            const sorted = recs.slice().sort((a, b) => (recordDate(a) || '').localeCompare(recordDate(b) || ''));
+            const costRows = r => {
+                const out = [];
+                [1, 2, 3].forEach(sec => {
+                    const raw = r.data && r.data['cost-section-' + sec];
+                    try { const rows = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                        (Array.isArray(rows) ? rows : []).forEach(x => { if (x && (x.item || x.qty || x.price)) out.push(Object.assign({ sec }, x)); });
+                    } catch (e) {}
+                });
+                return out;
+            };
+            const summary = [], costs = [], raw = [];
+            sorted.forEach(r => {
+                const d = r.data || {};
+                const pea = C.normalizePea(r.peaId || d['trans-id']) || r.peaId || '';
+                const tr = pea ? find(pea) : null;
+                const items = costRows(r);
+                const sub = items.reduce((a, x) => a + (parseFloat(x.qty) || 0) * (parseFloat(x.price) || 0), 0);
+                const date = recordDate(r);
+                summary.push({
+                    'วันที่ทำงาน': date ? thDate(date) : (r.date || ''), 'เลข PEA': pea,
+                    'CA': d['cost-owner-no'] || (tr && tr.ca) || '', 'ผู้ใช้ไฟ': d['cost-owner'] || (tr && tr.name) || '',
+                    'สถานที่': r.location || d.location || '', 'kVA': d['size-kva'] || (tr && tr.kva) || '',
+                    'ผู้ตรวจสอบ': d['sign-name'] || '', 'เริ่ม': d['time-start'] || '', 'ถึง': d['time-end'] || '',
+                    'ค่าใช้จ่าย (ก่อน VAT)': Math.round(sub * 100) / 100, 'VAT 7%': Math.round(sub * 7) / 100,
+                    'รวมทั้งสิ้น': Math.round(sub * 107) / 100,
+                    'ออกใบปะหน้าแล้ว': r.completionLetterAt ? thDate(r.completionLetterAt) : '',
+                    'เลขหนังสือ': r.completionLetterNo || '', 'หมายเหตุ': d['general-remarks'] || '', 'รหัสบันทึก': String(r.id || '')
+                });
+                items.forEach(x => costs.push({
+                    'รหัสบันทึก': String(r.id || ''), 'วันที่ทำงาน': date ? thDate(date) : '', 'เลข PEA': pea,
+                    'หมวด': x.sec, 'รายการ': x.item || '', 'จำนวน': parseFloat(x.qty) || x.qty || '',
+                    'ราคาต่อหน่วย': parseFloat(x.price) || x.price || '',
+                    'เป็นเงิน': Math.round((parseFloat(x.qty) || 0) * (parseFloat(x.price) || 0) * 100) / 100
+                }));
+                const flat = { 'รหัสบันทึก': String(r.id || ''), 'บันทึกเมื่อ': r.date || '' };
+                Object.keys(d).sort().forEach(k => { if (!/^cost-section-/.test(k)) flat[k] = d[k]; });
+                [1, 2, 3].forEach(sec => { flat['cost-section-' + sec] = (d['cost-section-' + sec] || '').slice(0, 30000); });
+                raw.push(flat);
+            });
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), 'สรุปประวัติ');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(costs.length ? costs : [{ 'รายการ': 'ไม่มีรายการค่าใช้จ่าย' }]), 'รายการค่าใช้จ่าย');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(raw), 'ข้อมูลดิบ');
+            downloadWorkbook(XLSX, wb, `ประวัติบำรุงรักษา_${C.todayISO()}.xlsx`);
+            toast(`ส่งออกประวัติ ${recs.length.toLocaleString()} รายการแล้ว`);
+        } catch (e) {
+            console.error(e);
+            alert('ส่งออกประวัติไม่สำเร็จ: ' + e.message);
+        }
+    }
+
+    // ---- ลบรูปลายเซ็นที่เคยเก็บไว้ในประวัติ (ตอนนี้เซ็นบนกระดาษแทน) ----
+    async function stripSignatures() {
+        try {
+            await authReady();
+            const snap = await db.collection('transformer_history').get();
+            const withSig = snap.docs.filter(d => d.data() && d.data().signature);
+            if (!withSig.length) { alert('ไม่มีลายเซ็นเก่าเหลืออยู่ในประวัติแล้ว'); return; }
+            if (!confirm(`พบลายเซ็นเก่าใน ${withSig.length} บันทึก\nลบเฉพาะรูปลายเซ็นออก (ข้อมูลอื่นคงเดิม) ใช่ไหม?`)) return;
+            const del = firebase.firestore.FieldValue.delete();
+            for (let i = 0; i < withSig.length; i += 400) {
+                const batch = db.batch();
+                withSig.slice(i, i + 400).forEach(d => batch.update(d.ref, { signature: del }));
+                await batch.commit();
+            }
+            HistoryStore.invalidate();
+            toast(`ลบลายเซ็นเก่าออกจาก ${withSig.length} บันทึกแล้ว`);
+        } catch (e) {
+            console.error(e);
+            alert('ลบลายเซ็นไม่สำเร็จ: ' + e.message + permissionHelp(e));
+        }
+    }
+
     async function exportExcel() {
         try {
             await loadTransformers();
@@ -907,7 +999,7 @@
             const ws = XLSX.utils.json_to_sheet(rows);
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'ทะเบียนหม้อแปลง');
-            XLSX.writeFile(wb, `ทะเบียนหม้อแปลง_${C.todayISO()}.xlsx`);
+            downloadWorkbook(XLSX, wb, `ทะเบียนหม้อแปลง_${C.todayISO()}.xlsx`);
         } catch (e) {
             alert('ส่งออกไม่สำเร็จ: ' + e.message);
         }
@@ -1072,7 +1164,28 @@
     }
 
     // ---------- ผูกเหตุการณ์ ----------
+    // แถบแจ้งสถานะออฟไลน์ (บันทึกได้ตามปกติ ข้อมูลจะส่งขึ้นเมื่อกลับมาออนไลน์)
+    function bindOfflineBadge() {
+        let el = $('tr-offline');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'tr-offline';
+            el.setAttribute('role', 'status');
+            document.body.appendChild(el);
+        }
+        const update = (changed) => {
+            const off = navigator.onLine === false;
+            el.textContent = 'ออฟไลน์ — ดูข้อมูลที่เคยโหลดและบันทึกได้ จะส่งขึ้นระบบเมื่อมีสัญญาณ';
+            el.classList.toggle('show', off);
+            if (!off && changed) { toast('กลับมาออนไลน์แล้ว — กำลังส่งข้อมูลที่ค้างไว้'); if (window.HistoryStore) HistoryStore.invalidate(); }
+        };
+        window.addEventListener('online', () => update(true));
+        window.addEventListener('offline', () => update(true));
+        update(false);
+    }
+
     function bind() {
+        bindOfflineBadge();
         renderNavSlots();
         const q = $('tr-reg-search');
         if (q) q.addEventListener('input', () => { state.query = q.value; renderRegistry(); });
@@ -1106,7 +1219,7 @@
 
     window.TRUI = {
         openRegistry, openDetail, saveDetail, closeModal, startMaintenance, openImport, commitImport,
-        exportExcel, renderDashboard, dashTab: setDashTab, openRecord, showPage, syncFromHistory, addUnmatched,
+        exportExcel, exportHistoryExcel, stripSignatures, renderDashboard, dashTab: setDashTab, openRecord, showPage, syncFromHistory, addUnmatched,
         addNew: () => openDetail(''), remove: removeTransformer,
         // ใช้โดย letters.js
         load: loadTransformers, find: findById, data: () => state.list, save: saveTransformer, visible: filtered,

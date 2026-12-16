@@ -87,10 +87,6 @@ function clearAllForm() {
         }
     });
     
-    if (typeof ctx !== 'undefined') {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-    
     // Re-apply auto-fill สำหรับข้อมูล user
     if (currentUser) {
         const costAccountantInput = document.getElementById("cost-accountant");
@@ -490,77 +486,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // -----------------------------------
 
-    // --- Signature Pad Setup ---
-    const canvas = document.getElementById('signature-pad');
-    const ctx = canvas.getContext('2d');
-    let isDrawing = false;
-
-    function resizeCanvas() {
-        const ratio = Math.max(window.devicePixelRatio || 1, 1);
-        canvas.width = canvas.offsetWidth * ratio;
-        canvas.height = canvas.offsetHeight * ratio;
-        ctx.scale(ratio, ratio);
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 2;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-    }
-    
-    window.addEventListener('resize', resizeCanvas);
-    resizeCanvas();
-
-    function getMousePos(e) {
-        const rect = canvas.getBoundingClientRect();
-        const clientX = e.clientX || (e.touches && e.touches[0].clientX);
-        const clientY = e.clientY || (e.touches && e.touches[0].clientY);
-        return {
-            x: clientX - rect.left,
-            y: clientY - rect.top
-        };
-    }
-
-    function startDrawing(e) {
-        e.preventDefault();
-        isDrawing = true;
-        const pos = getMousePos(e);
-        ctx.beginPath();
-        ctx.moveTo(pos.x, pos.y);
-    }
-
-    function draw(e) {
-        if (!isDrawing) return;
-        e.preventDefault();
-        const pos = getMousePos(e);
-        ctx.lineTo(pos.x, pos.y);
-        ctx.stroke();
-    }
-
-    function stopDrawing() {
-        if (!isDrawing) return;
-        isDrawing = false;
-        ctx.closePath();
-    }
-
-    canvas.addEventListener('mousedown', startDrawing);
-    canvas.addEventListener('mousemove', draw);
-    canvas.addEventListener('mouseup', stopDrawing);
-    canvas.addEventListener('mouseout', stopDrawing);
-
-    canvas.addEventListener('touchstart', startDrawing, {passive: false});
-    canvas.addEventListener('touchmove', draw, {passive: false});
-    canvas.addEventListener('touchend', stopDrawing);
-    canvas.addEventListener('touchcancel', stopDrawing);
-
-    document.getElementById('btn-clear-sig').addEventListener('click', () => {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-    });
-
-    function isCanvasBlank() {
-        const blank = document.createElement('canvas');
-        blank.width = canvas.width;
-        blank.height = canvas.height;
-        return canvas.toDataURL() === blank.toDataURL();
-    }
+    // ลายเซ็น: ไม่เก็บในแอปแล้ว — พิมพ์ออกมาแล้วเซ็นด้วยมือ (ประวัติเบาลง โหลดเร็วขึ้น)
 
     // --- History System (Firestore - ประวัติร่วมกันทุกอุปกรณ์) ---
 
@@ -589,14 +515,12 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
     
-    if (!isCanvasBlank()) {
-        record.signature = canvas.toDataURL('image/png');
-    }
     
     try {
         if (!db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
         // ใช้ doc id = record.id เดียวกัน ถ้า edit record เดิมจะเขียนทับอัตโนมัติ
-        await db.collection(HISTORY_COLLECTION).doc(String(record.id)).set(record);
+        const saved = await settleWrite(db.collection(HISTORY_COLLECTION).doc(String(record.id)).set(record));
+        if (saved === 'queued' && window.TRUI && TRUI.toast) TRUI.toast('ออฟไลน์อยู่ — บันทึกไว้ในเครื่องแล้ว จะส่งขึ้นระบบเองเมื่อมีสัญญาณ');
         invalidateHistoryCache();
         // อัปเดตวันบำรุงรักษาล่าสุด/วาระถัดไปในทะเบียนหม้อแปลง (transformers-ui.js)
         if (typeof window.trOnMaintenanceSaved === 'function') window.trOnMaintenanceSaved(record);
@@ -634,16 +558,6 @@ async function loadHistoryRecord(id, options = {}) {
         if (typeof window.restoreCostState === 'function') {
             window.restoreCostState(record.data);
         }
-        if (record.signature) {
-            let img = new Image();
-            img.onload = () => {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            };
-            img.src = record.signature;
-        } else {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-        }
         const modal = document.getElementById('history-modal');
         if (modal) {
             modal.classList.remove('show');
@@ -668,7 +582,7 @@ async function loadHistoryRecord(id, options = {}) {
         if(confirm('ต้องการลบประวัตินี้ใช่หรือไม่?')) {
             try {
                 if (!db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
-                await db.collection(HISTORY_COLLECTION).doc(String(id)).delete();
+                await settleWrite(db.collection(HISTORY_COLLECTION).doc(String(id)).delete());
                 invalidateHistoryCache();
                 renderHistory();
             } catch (e) {
@@ -681,34 +595,81 @@ async function loadHistoryRecord(id, options = {}) {
     // ปริ้นจากหน้าประวัติ: พิมพ์เฉพาะ "บันทึกผลการบำรุงรักษา" ของบันทึกนั้น
     // (ไม่บันทึกซ้ำ ไม่เปลี่ยนสถานะ ไม่มีใบปะหน้า — ใบปะหน้าใช้ปุ่ม "พิมพ์ใบปะหน้าค่าใช้จ่าย")
     async function printHistoryRecord(id) {
-        let sig = '';
-        try {
-            if (window.waitAuth) await waitAuth();
-            const snap = await db.collection(HISTORY_COLLECTION).doc(String(id)).get();
-            if (snap.exists) sig = snap.data().signature || '';
-        } catch (e) { console.error(e); }
         await loadHistoryRecord(id, { skipNavigate: true });
-        const html = buildRecordPrintHTML(sig);
+        const html = buildRecordPrintHTML();
         currentEditingRecordId = null;
         clearAllForm();
         if (typeof window.restoreCostState === 'function') window.restoreCostState({});
         printRecordHTML(html);
     }
 
+    // ===== ประวัติ: ค้นหา (PEA / CA / ชื่อ / สถานที่) + กรองตามเดือน =====
+    let historyAll = [];
+    const HISTORY_SHOW = 200;
+    const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const TH_MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+    function histMonthKey(r) {
+        const d = historyRecordDate(r);
+        return d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') : '';
+    }
+    function histText(r) {
+        const d = r.data || {};
+        return [r.peaId, d['trans-id'], r.location, d['location'], d['cost-owner'], d['cost-owner-no'], d['sign-name']]
+            .filter(Boolean).join(' ').toLowerCase();
+    }
+
     async function renderHistory() {
         let tbody = document.getElementById('history-list');
-        if(!tbody) return;
+        if (!tbody) return;
         tbody.innerHTML = '<tr><td colspan="4">กำลังโหลดประวัติ...</td></tr>';
         try {
             if (!db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
             const all = await HistoryStore.all({ maxAge: 60 * 1000 });
-            tbody.innerHTML = '';
-            all.slice().sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0)).forEach(r => {
-                let tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td>${r.date}</td>
-                    <td>${r.peaId || '-'}</td>
-                    <td>${r.location || '-'}</td>
+            historyAll = all.slice().sort((a, b) => {
+                const da = historyRecordDate(a), dbb = historyRecordDate(b);
+                return ((dbb ? dbb.getTime() : 0) - (da ? da.getTime() : 0)) || ((Number(b.id) || 0) - (Number(a.id) || 0));
+            });
+            // ตัวเลือกเดือนจากข้อมูลจริง
+            const sel = document.getElementById('history-month');
+            if (sel) {
+                const keep = sel.value;
+                const keys = [...new Set(historyAll.map(histMonthKey).filter(Boolean))];
+                sel.innerHTML = '<option value="">ทุกเดือน</option>' + keys.map(k => {
+                    const [y, m] = k.split('-').map(Number);
+                    return `<option value="${k}">${TH_MON_FULL[m - 1]} ${y + 543}</option>`;
+                }).join('');
+                if (keys.includes(keep)) sel.value = keep;
+            }
+            filterHistory();
+        } catch (e) {
+            console.error('โหลดประวัติไม่สำเร็จ:', e);
+            tbody.innerHTML = '<tr><td colspan="4">ไม่สามารถโหลดประวัติได้ กรุณาตรวจสอบอินเทอร์เน็ต</td></tr>';
+        }
+    }
+
+    function filterHistory() {
+        const tbody = document.getElementById('history-list');
+        if (!tbody) return;
+        const q = ((document.getElementById('history-search') || {}).value || '').trim().toLowerCase();
+        const words = q.split(/\s+/).filter(Boolean);
+        const month = (document.getElementById('history-month') || {}).value || '';
+        const rows = historyAll.filter(r => (!month || histMonthKey(r) === month) &&
+            (!words.length || words.every(w => histText(r).includes(w))));
+        const info = document.getElementById('history-count');
+        if (info) info.textContent = historyAll.length
+            ? `พบ ${rows.length.toLocaleString()} จาก ${historyAll.length.toLocaleString()} รายการ` + (rows.length > HISTORY_SHOW ? ` (แสดง ${HISTORY_SHOW} รายการล่าสุด — พิมพ์ค้นหาเพื่อหาที่เก่ากว่า)` : '')
+            : '';
+        if (!historyAll.length) { tbody.innerHTML = '<tr><td colspan="4">ยังไม่มีประวัติ</td></tr>'; return; }
+        if (!rows.length) { tbody.innerHTML = '<tr><td colspan="4">ไม่พบรายการที่ตรงกับการค้นหา</td></tr>'; return; }
+        tbody.innerHTML = rows.slice(0, HISTORY_SHOW).map(r => {
+            const d = r.data || {};
+            const wd = historyRecordDate(r);
+            const dateTxt = d['sign-date'] ? formatThaiDate(d['sign-date']) : (r.date || '-');
+            const owner = [d['cost-owner'], d['cost-owner-no'] ? 'CA ' + d['cost-owner-no'] : ''].filter(Boolean).join(' · ');
+            return `<tr>
+                    <td>${escH(dateTxt)}</td>
+                    <td>${escH(r.peaId || '-')}</td>
+                    <td>${escH(r.location || '-')}${owner ? `<div class="history-sub">${escH(owner)}</div>` : ''}</td>
                     <td>
                         <div class="history-row-actions">
                             <button type="button" class="icon-sq-btn load" onclick="window.loadHistoryRecord(${r.id})">
@@ -724,18 +685,10 @@ async function loadHistoryRecord(id, options = {}) {
                                 <span class="tt">ลบ</span>
                             </button>
                         </div>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-            if (snapshot.empty) {
-                tbody.innerHTML = '<tr><td colspan="4">ยังไม่มีประวัติ</td></tr>';
-            }
-        } catch (e) {
-            console.error('โหลดประวัติไม่สำเร็จ:', e);
-            tbody.innerHTML = '<tr><td colspan="4">ไม่สามารถโหลดประวัติได้ กรุณาตรวจสอบอินเทอร์เน็ต</td></tr>';
-        }
+                    </td></tr>`;
+        }).join('');
     }
+    window.filterHistory = filterHistory;
 
     window.loadHistoryRecord = loadHistoryRecord;
     window.deleteHistoryRecord = deleteHistoryRecord;
@@ -902,14 +855,13 @@ async function loadHistoryRecord(id, options = {}) {
             await fetchLogoAsBase64();
         }
         saveToHistory();
-        const sigData = isCanvasBlank() ? '' : canvas.toDataURL('image/png');
-        const printHTML = buildRecordPrintHTML(sigData);
+        const printHTML = buildRecordPrintHTML();
         printRecordHTML(printHTML);
     }
 
     // สร้าง HTML แบบฟอร์ม "บันทึกผลการบำรุงรักษาหม้อแปลง" จากค่าในฟอร์มปัจจุบัน
     // (ใช้ร่วมกับ letters.js เพื่อพิมพ์แนบท้ายหนังสือแจ้งค่าใช้จ่าย)
-    function buildRecordPrintHTML(sigData) {
+    function buildRecordPrintHTML() {
         const v = (id) => {
             const el = document.getElementById(id);
             return el ? el.value : '';
@@ -1268,7 +1220,7 @@ async function loadHistoryRecord(id, options = {}) {
                 <div class="p-signature">
                     <div style="margin-bottom: 20px;">ตรวจสอบและบำรุงรักษาหม้อแปลง</div>
                     <div>
-                        (ลงชื่อ) <span class="sig-line">${sigData ? '<img class="sig-img" src="' + sigData + '" />' : ''}</span>
+                        (ลงชื่อ) <span class="sig-line sig-blank"></span>
                     </div>
                     <div style="margin-bottom: 10px;">(<span class="p-dotted" style="min-width: 130px; text-align: center;">${v('sign-name')}</span>)</div>
                     <div>

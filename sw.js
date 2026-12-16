@@ -2,7 +2,7 @@
 // cache "app shell" (ไฟล์หน้าตา/สคริปต์) เพื่อให้เปิดแอปได้เร็วและใช้งานต่อได้แม้เน็ตหลุดชั่วคราว
 // *ไม่* cache ข้อมูล Firestore — ข้อมูลจริงยังต้องออนไลน์เสมอเพื่อความถูกต้อง/sync ข้ามอุปกรณ์
 
-const CACHE_NAME = 'pea-maintenance-shell-v17';
+const CACHE_NAME = 'pea-maintenance-shell-v18';
 const APP_SHELL = [
   './',
   './index.html',
@@ -21,6 +21,12 @@ const APP_SHELL = [
   './firebase-config.js',
   './manifest.json',
   './icon-192.png'
+];
+
+const CDN_HOSTS = [
+  'https://www.gstatic.com/firebasejs/',
+  'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/',
+  'https://cdn.jsdelivr.net/npm/xlsx@'
 ];
 
 self.addEventListener('install', (event) => {
@@ -48,10 +54,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // ไลบรารีจาก CDN (Firebase SDK, กราฟ, Excel) — เก็บไว้ด้วยเพื่อให้เปิดแอปได้ตอนออฟไลน์
+  const cdn = CDN_HOSTS.some((h) => req.url.startsWith(h));
+
   // เน็ตก่อน (ได้เวอร์ชันล่าสุดทันทีที่อัปเดตแอป) — ถ้าออฟไลน์ค่อยใช้ของที่เก็บไว้
   event.respondWith(
     fetch(req).then((networkRes) => {
-      if (networkRes && networkRes.status === 200 && networkRes.type === 'basic') {
+      if (networkRes && ((networkRes.status === 200 && networkRes.type === 'basic') ||
+          (cdn && (networkRes.ok || networkRes.type === 'opaque')))) {
         const resClone = networkRes.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
       }

@@ -698,7 +698,7 @@
         if (typeof window.buildRecordPrintHTML !== 'function' || typeof window.loadHistoryRecord !== 'function') return '';
         try {
             await window.loadHistoryRecord(rec.id, { skipNavigate: true });
-            return window.buildRecordPrintHTML(rec.signature || '');
+            return window.buildRecordPrintHTML();
         } catch (e) {
             console.error('สร้างแบบฟอร์มบันทึกผลไม่สำเร็จ:', e);
             return '';
@@ -1146,8 +1146,8 @@
                 const items = L.items || [{ recordId: L.recordId, transformerId: L.transformerId }];
                 for (const it of items) {
                     if (it.recordId) {
-                        await db.collection('transformer_history').doc(String(it.recordId))
-                            .set({ completionLetterAt: today, completionLetterNo: no }, { merge: true });
+                        await settleWrite(db.collection('transformer_history').doc(String(it.recordId))
+                            .set({ completionLetterAt: today, completionLetterNo: no }, { merge: true }));
                         if (window.HistoryStore) HistoryStore.invalidate();
                     }
                     const tr = it.transformerId && TRUI.find(it.transformerId);

@@ -26,6 +26,34 @@ const db = (typeof firebase !== "undefined" && firebase.firestore)
   : null;
 
 // =====================================================================
+// โหมดออฟไลน์: เก็บสำเนาข้อมูลไว้ในเครื่อง (IndexedDB)
+// - สัญญาณหาย ยังเปิดดูทะเบียน/ประวัติที่เคยโหลดได้ และกรอกบันทึกได้
+// - สิ่งที่บันทึกตอนออฟไลน์จะเข้าคิวในเครื่อง แล้วส่งขึ้นเองเมื่อกลับมาออนไลน์
+// ต้องเรียกก่อนใช้งาน Firestore ครั้งแรก
+// =====================================================================
+if (db && typeof db.enablePersistence === "function") {
+  db.enablePersistence({ synchronizeTabs: true }).catch((e) => {
+    // เปิดหลายแท็บในเบราว์เซอร์เก่า / โหมดไม่ระบุตัวตน → ทำงานออนไลน์อย่างเดียวตามเดิม
+    console.warn("เปิดโหมดออฟไลน์ไม่ได้:", e && e.code);
+  });
+}
+
+// การเขียนตอนออฟไลน์: Firestore จะรอจนกว่าเซิร์ฟเวอร์ตอบรับ (อาจค้างนาน)
+// ฟังก์ชันนี้คืนค่าทันทีเมื่อออฟไลน์/เน็ตช้า ให้แอปทำงานต่อได้ ข้อมูลอยู่ในคิวรอส่งแล้ว
+// คืนค่า true = ขึ้นเซิร์ฟเวอร์แล้ว, 'queued' = อยู่ในคิวรอส่ง
+function settleWrite(promise, ms) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    promise.catch((e) => console.error("ส่งข้อมูลที่ค้างในคิวไม่สำเร็จ:", e));
+    return Promise.resolve("queued");
+  }
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve("queued"), ms || 8000); });
+  promise.catch((e) => console.error(e));
+  return Promise.race([promise.then(() => true), timeout]).finally(() => clearTimeout(timer));
+}
+window.settleWrite = settleWrite;
+
+// =====================================================================
 // รอให้ Firebase กู้สถานะล็อกอินเสร็จก่อนอ่าน Firestore
 // (กฎ Firestore บังคับให้ต้องล็อกอิน — ถ้าอ่านก่อนสถานะมาจะโดนปฏิเสธ)
 // =====================================================================

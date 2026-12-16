@@ -435,3 +435,31 @@ html, body { overscroll-behavior: none; }
     #tr-follow li.has-act .tr-pill { display: none; }
     #tr-follow li.has-act .db-sub-pill { display: inline; }
 }
+
+/* ===== ค้นหาในหน้าประวัติ ===== */
+.history-filter { display: flex; gap: 0.5rem; margin: 0.6rem 0 0.3rem; }
+.history-filter input, .history-filter select { font-family: inherit; font-size: 0.92rem; border: 1px solid var(--border-color);
+    border-radius: 10px; padding: 0.5rem 0.7rem; background: #fff; min-width: 0; }
+.history-filter input { flex: 1 1 auto; }
+.history-filter select { flex: 0 0 auto; width: auto; max-width: 45%; }
+.history-count { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem; }
+.history-sub { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.1rem; }
+
+/* ===== แถบแจ้งออฟไลน์ ===== */
+#tr-offline { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: translate(-50%, -150%);
+    z-index: 9000; background: #5B3F8C; color: #fff; font-size: 0.8rem; font-weight: 600; padding: 0.4rem 0.9rem;
+    border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,0.2); max-width: 92vw; text-align: center; transition: transform .25s; pointer-events: none; }
+#tr-offline.show { transform: translate(-50%, 0); }
+@media print { #tr-offline { display: none !important; } }
+@media (max-width: 640px) {
+    #history-table thead { display: none; }
+    #history-table, #history-table tbody { display: block; width: 100%; }
+    #history-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.6rem; padding: 0.65rem 0.1rem; border-bottom: 1px solid #F3EEE4; }
+    #history-table td { display: block; padding: 0; border: 0; min-width: 0; text-align: left; }
+    #history-table td:nth-child(1) { grid-column: 1; font-weight: 700; font-size: 0.92rem; }
+    #history-table td:nth-child(2) { grid-column: 1; font-size: 0.84rem; color: var(--text-muted); }
+    #history-table td:nth-child(2)::before { content: 'PEA '; }
+    #history-table td:nth-child(3) { grid-column: 1; font-size: 0.88rem; }
+    #history-table td:nth-child(4) { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+    #history-table td[colspan] { grid-column: 1 / -1; grid-row: auto; text-align: center; color: var(--text-muted); }
+}

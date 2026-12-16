@@ -471,15 +471,7 @@
                 <section class="form-card">
                     <h2><span class="section-badge section-badge-accent">✓</span>ข้อมูลผู้ตรวจสอบ</h2>
                     <div class="grid-container">
-                        <div class="form-group span-2">
-                            <label>ลายมือชื่อ</label>
-                            <div class="signature-wrapper">
-                                <canvas id="signature-pad"></canvas>
-                            </div>
-                            <div class="signature-actions">
-                                <button type="button" id="btn-clear-sig" class="btn-secondary">ลบลายเซ็น</button>
-                            </div>
-                        </div>
+                        <p class="span-2 sig-note">ลายมือชื่อ: เว้นที่ว่างไว้ในแบบฟอร์ม — พิมพ์ออกมาแล้วเซ็นด้วยปากกา</p>
                         <div class="form-group span-2">
                             <label>ลงชื่อ (นาย/นาง/นางสาว)</label>
                             <input type="text" id="sign-name" placeholder="นายอับดุลรอฮีม มากาเต" value="">
@@ -698,7 +690,9 @@
                 <button type="button" class="st-item" onclick="TRUI.addNew()"><strong>เพิ่มหม้อแปลง</strong><span>เพิ่มหม้อแปลงติดตั้งใหม่เข้าทะเบียน</span></button>
                 <button type="button" class="st-item" onclick="TRUI.openImport()"><strong>นำเข้าจาก Google Sheets</strong><span>อัปโหลดไฟล์ Excel ที่ดาวน์โหลดจากชีต</span></button>
                 <button type="button" class="st-item" onclick="TRUI.syncFromHistory()"><strong>ดึงวันบำรุงรักษาจากประวัติ</strong><span>อัปเดตวันบำรุงรักษาล่าสุดจากบันทึกในแอป</span></button>
-                <button type="button" class="st-item" onclick="TRUI.exportExcel()"><strong>ส่งออก Excel</strong><span>ดาวน์โหลดทะเบียนหม้อแปลงทั้งหมด</span></button>
+                <button type="button" class="st-item" onclick="TRUI.exportExcel()"><strong>ส่งออกทะเบียนเป็น Excel</strong><span>ดาวน์โหลดทะเบียนหม้อแปลงทั้งหมด</span></button>
+                <button type="button" class="st-item" onclick="TRUI.exportHistoryExcel()"><strong>ส่งออกประวัติการบำรุงรักษาเป็น Excel</strong><span>สำรองข้อมูล: ทุกบันทึก พร้อมค่าใช้จ่าย (แนะนำเดือนละครั้ง)</span></button>
+                <button type="button" class="st-item" onclick="TRUI.stripSignatures()"><strong>ลบลายเซ็นเก่าออกจากประวัติ</strong><span>ทำให้ประวัติโหลดเร็วขึ้น — ข้อมูลอื่นไม่เปลี่ยน</span></button>
             </section>
             <section class="st-card">
                 <h3>หนังสือ</h3>
@@ -780,11 +774,16 @@
             <div class="modal-body">
                 <div class="history-tools"><button type="button" class="tr-btn tr-btn-primary" onclick="TRLetters.openCover()">พิมพ์ใบปะหน้าค่าใช้จ่าย (เลือกได้หลายเครื่อง)</button>
                     <span class="tr-muted">ปุ่มปริ้นในตาราง = พิมพ์เฉพาะบันทึกผลการบำรุงรักษา</span></div>
+                <div class="history-filter">
+                    <input type="search" id="history-search" placeholder="ค้นหา PEA, CA, ชื่อผู้ใช้ไฟ, สถานที่..." oninput="filterHistory()" autocomplete="off">
+                    <select id="history-month" onchange="filterHistory()"><option value="">ทุกเดือน</option></select>
+                </div>
+                <div id="history-count" class="history-count"></div>
                 <div id="history-db-status" style="margin-bottom: 0.75rem; font-size: 0.85rem; color: var(--text-muted);"></div>
                 <table id="history-table">
                     <thead>
                         <tr>
-                            <th>วันที่บันทึก</th>
+                            <th>วันที่ทำงาน</th>
                             <th>รหัสหม้อแปลง</th>
                             <th>สถานที่ติดตั้ง</th>
                             <th style="width:120px;">จัดการ</th>

@@ -1,0 +1,26 @@
+rules_version = '2';
+// กฎความปลอดภัย Firestore ของระบบบำรุงรักษาหม้อแปลง
+// วิธีใช้: Firebase Console → Firestore Database → แท็บ Rules → วางทับทั้งหมด → Publish
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    // โปรไฟล์ผู้ใช้: อ่าน/แก้ได้เฉพาะของตัวเอง
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ประวัติการบำรุงรักษา และทะเบียนหม้อแปลง: ต้องล็อกอินเท่านั้น
+    match /transformer_history/{id} {
+      allow read, write: if signedIn();
+    }
+    match /transformers/{id} {
+      allow read, write: if signedIn();
+    }
+
+    // อย่างอื่นปิดทั้งหมด
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

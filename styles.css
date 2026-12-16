@@ -725,7 +725,7 @@ select {
     }
 
     /* ซ่อนหน้าต่าง Login และส่วนอื่นๆ ที่ใช้ position:fixed ไม่ให้หลุดมาในหน้า PDF */
-    .modal-login-overlay, .modal,
+    .modal,
     div[style*="position: fixed"], div[style*="position:fixed"] {
         display: none !important;
         visibility: hidden !important;
@@ -1107,55 +1107,6 @@ select {
 /* ==========================================================================
    ระบบ Login และ Profile Widget (PEA Theme)
    ========================================================================== */
-.modal-login-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 99999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.75) !important;
-    backdrop-filter: blur(5px);
-}
-
-.login-card {
-    background: #ffffff;
-    max-width: 400px;
-    width: 90%;
-    padding: 2.5rem 2rem;
-    border-radius: 16px;
-    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
-    text-align: center;
-}
-
-.login-icon {
-    width: 64px;
-    height: 64px;
-    background: #4A2C66; /* PEA Purple */
-    color: white;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 1rem;
-    font-size: 1.8rem;
-}
-
-.login-header h2 {
-    margin: 0;
-    font-size: 1.45rem;
-    color: #333;
-}
-
-.login-header p {
-    margin: 0.4rem 0 1.5rem;
-    color: #666;
-    font-size: 0.88rem;
-}
-
 .user-avatar {
     background: rgba(255, 255, 255, 0.25);
     width: 34px;

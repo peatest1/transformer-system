@@ -242,6 +242,73 @@
                         ดูทั้งหมด ${p.items.length.toLocaleString()} รายการ ›</button>` : ''}
                 </div>`).join('')}
             </div>`;
+        renderFollow();
+        renderPlan();
+    }
+
+    // ---- งานที่ต้องติดตาม: (1) ทำเสร็จแล้วแต่ยังไม่ออกใบปะหน้า (2) แจ้งวาระแล้วแต่ยังไม่ได้ทำ ----
+    // ใช้ข้อมูลทะเบียนที่โหลดไว้แล้ว — ไม่อ่าน Firestore เพิ่ม
+    const COVER_WINDOW_DAYS = 90;
+    function followLists(list) {
+        const today = C.todayISO();
+        const cover = list.filter(t => t.lastRecordId && t.lastMaintenance &&
+                C.daysBetween(t.lastMaintenance, today) <= COVER_WINDOW_DAYS &&
+                !(t.completionLetterAt && t.completionLetterAt >= t.lastMaintenance))
+            .sort((a, b) => (a.lastMaintenance || '').localeCompare(b.lastMaintenance || ''));
+        const notice = list.filter(t => t.noticeSentAt && t._due.status !== 'inactive' &&
+                (!t.lastMaintenance || t.lastMaintenance < t.noticeSentAt))
+            .sort((a, b) => (a.noticeSentAt || '').localeCompare(b.noticeSentAt || ''));
+        return { cover, notice, today };
+    }
+    function renderFollow() {
+        const box = $('tr-follow');
+        if (!box) return;
+        const { cover, notice, today } = followLists(state.list);
+        const li = (t, pill, cls, action) => `<li class="${action ? 'has-act' : ''}" onclick="TRUI.openDetail('${esc(t.id)}')">
+                <div class="tr-mini-main"><strong>${esc(t.name || t.location || 'ไม่ระบุชื่อ')}</strong>
+                <span>PEA ${esc(t.peaNo || '—')}${t.kva ? ' · ' + esc(t.kva) + ' kVA' : ''}${action ? '<em class="db-sub-pill"> · ' + pill + '</em>' : ''}</span></div>
+                <div class="tr-mini-side"><span class="tr-pill ${cls}">${pill}</span>${action || ''}</div></li>`;
+        const listHtml = (items, empty, fn) => items.length
+            ? '<ul class="tr-mini">' + items.slice(0, DASH_LIMIT).map(fn).join('') + '</ul>' +
+              (items.length > DASH_LIMIT ? `<p class="db-note">และอีก ${items.length - DASH_LIMIT} รายการ</p>` : '')
+            : `<p class="db-empty">${empty}</p>`;
+        box.querySelector('.tr-follow-body').innerHTML = `<div class="db-follow">
+            <div class="db-pane-col">
+                <div class="db-pane-head">รอออกใบปะหน้าค่าใช้จ่าย <span class="db-tab-n tr-st-soon">${cover.length}</span></div>
+                ${listHtml(cover, 'ไม่มีงานค้างออกใบปะหน้า', t => li(t, 'ทำเมื่อ ' + thDate(t.lastMaintenance), 'tr-st-ok',
+                    `<button type="button" class="tr-btn tr-btn-sm tr-btn-primary" onclick="event.stopPropagation();TRLetters.openCompletion(${Number(t.lastRecordId)}, '${esc(t.id)}')">ออกใบปะหน้า</button>`))}
+            </div>
+            <div class="db-pane-col">
+                <div class="db-pane-head">แจ้งวาระแล้ว รอดำเนินการ <span class="db-tab-n tr-st-sent">${notice.length}</span></div>
+                ${listHtml(notice, 'ไม่มีหนังสือแจ้งที่รอดำเนินการ', t => {
+                    const d = C.daysBetween(t.noticeSentAt, today);
+                    return li(t, d <= 0 ? 'แจ้งวันนี้' : 'แจ้งแล้ว ' + d + ' วัน', d > 30 ? 'tr-st-overdue' : 'tr-st-sent');
+                })}
+            </div></div>`;
+    }
+    // ---- แผนงาน: จำนวนที่ครบวาระในเดือนนี้ + 2 เดือนถัดไป (ยังไม่ได้ทำ) ----
+    function renderPlan() {
+        const box = $('tr-plan');
+        if (!box) return;
+        const now = new Date();
+        const months = [0, 1, 2].map(i => {
+            const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+            const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+            const items = state.list.filter(t => t._due.status !== 'overdue' && t._due.nextDue && t._due.nextDue.slice(0, 7) === key);
+            return { label: TH_MON[d.getMonth()] + ' ' + (d.getFullYear() + 543), items,
+                     kva: items.reduce((a, t) => a + (parseFloat(t.kva) || 0), 0) };
+        });
+        const overdue = state.list.filter(t => t._due.status === 'overdue').length;
+        const max = Math.max(1, overdue, ...months.map(m => m.items.length));
+        const bar = (label, n, sub, cls, onclick) => `<button type="button" class="db-plan-row" ${onclick ? `onclick="${onclick}"` : 'disabled'}>
+                <span class="db-plan-lbl">${label}</span>
+                <span class="db-plan-bar"><i class="${cls}" style="width:${Math.round(n * 100 / max)}%"></i></span>
+                <span class="db-plan-n">${n.toLocaleString()} ลูก${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+        box.querySelector('.tr-plan-body').innerHTML =
+            bar('เกินวาระแล้ว', overdue, '', 'tr-st-overdue', overdue ? "TRUI.openRegistry('overdue')" : '') +
+            months.map((m, i) => bar(m.label + (i === 0 ? ' (เดือนนี้)' : ''), m.items.length,
+                m.kva ? m.kva.toLocaleString() + ' kVA' : '', i === 0 ? 'tr-st-soon' : 'tr-st-ok', '')).join('') +
+            `<p class="db-note">หม้อแปลงที่ยังใช้งานและครบวาระ (รอบ 1 ปี) ในแต่ละเดือน — ยังไม่นับที่เกินวาระไปแล้ว</p>`;
     }
 
     function setDashTab(key) {
@@ -867,8 +934,7 @@
         m.classList.add('show');
         try {
             await loadTransformers();
-            const snap = await db.collection('transformer_history').get();
-            const recs = snap.docs.map(d => d.data());
+            const recs = await HistoryStore.all({ maxAge: 0 });
             if (quiet && !recs.length) { closeModal('tr-sync-modal'); return; }
             // หาบันทึกล่าสุดของหม้อแปลงแต่ละลูก
             const latest = new Map();

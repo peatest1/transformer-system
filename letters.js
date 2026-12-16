@@ -604,8 +604,7 @@
         if (hm) { hm.classList.remove('show'); hm.style.display = 'none'; hm.style.visibility = 'hidden'; }
         let recs = [];
         try {
-            const snap = await db.collection('transformer_history').get();
-            recs = snap.docs.map(d => d.data()).filter(r => r && r.id);
+            recs = (await HistoryStore.all({ maxAge: 60 * 1000 })).filter(r => r && r.id);
         } catch (e) { console.error(e); alert('โหลดประวัติการบำรุงรักษาไม่สำเร็จ'); return; }
         const entries = recs.map(r => {
             const d = r.data || {};
@@ -1149,6 +1148,7 @@
                     if (it.recordId) {
                         await db.collection('transformer_history').doc(String(it.recordId))
                             .set({ completionLetterAt: today, completionLetterNo: no }, { merge: true });
+                        if (window.HistoryStore) HistoryStore.invalidate();
                     }
                     const tr = it.transformerId && TRUI.find(it.transformerId);
                     if (tr) await TRUI.save(Object.assign({}, tr, { completionLetterAt: today }));

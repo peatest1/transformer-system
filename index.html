@@ -6,7 +6,7 @@
     <title>บันทึกผลการบำรุงรักษาหม้อแปลง</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Kanit:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&family=Kanit:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="transformers.css">
     <link rel="stylesheet" href="letters.css">
@@ -124,13 +124,25 @@
                 <div class="tr-dash-body"><p class="tr-empty-sm">กำลังโหลด...</p></div>
             </section>
 
+            <div class="db-row">
+                <section class="db-card" id="tr-follow">
+                    <div class="db-card-head"><h3>งานที่ต้องติดตาม</h3></div>
+                    <div class="tr-follow-body"><p class="tr-empty-sm">กำลังโหลด...</p></div>
+                </section>
+                <section class="db-card" id="tr-plan">
+                    <div class="db-card-head"><h3>แผนงาน 3 เดือนข้างหน้า</h3></div>
+                    <div class="tr-plan-body"><p class="tr-empty-sm">กำลังโหลด...</p></div>
+                </section>
+            </div>
+
             <section class="db-card">
                 <div class="db-card-head">
                     <h3>บันทึกการบำรุงรักษา 6 เดือนล่าสุด</h3>
                 </div>
                 <div class="db-mini-stats">
+                    <div><span id="stats-year-label">บันทึกปีนี้</span><strong id="stats-year">-</strong></div>
+                    <div><span id="stats-cost-label">ค่าบำรุงรักษาปีนี้ (รวม VAT)</span><strong id="stats-maintenance">-</strong></div>
                     <div><span>บันทึกทั้งหมด</span><strong id="stats-total">-</strong></div>
-                    <div><span>ค่าบำรุงรักษารวม</span><strong id="stats-maintenance">-</strong></div>
                 </div>
                 <canvas id="stats-chart" style="max-height: 220px;"></canvas>
             </section>
@@ -796,30 +808,5 @@
     <script src="transformers-core.js"></script>
     <script src="transformers-ui.js"></script>
     <script src="letters.js"></script>
-<div id="login-modal" class="modal-login-overlay">
-    <div class="login-card">
-        <div class="login-header">
-            <div class="login-icon">🔑</div>
-            <h2>เข้าสู่ระบบ PEA</h2>
-            <p>ระบบบันทึกผลการบำรุงรักษาหม้อแปลงและคิดค่าใช้จ่าย</p>
-        </div>
-        <form id="login-form">
-            <div class="form-group" style="margin-bottom: 1.2rem;">
-                <label style="display: block; margin-bottom: 0.5rem; font-weight: 500; text-align: left;">เลือกบัญชีผู้ใช้งาน</label>
-                <select id="login-user-select" style="width: 100%; padding: 0.75rem; border: 1px solid #ccc; border-radius: 6px; font-family: 'Sarabun', sans-serif; font-size: 0.95rem;" required>
-                    <option value="">-- กรุณาเลือกผู้ใช้งาน --</option>
-                    <option value="user1">นายอับดุลรอฮีม มากาเต (พชง.6 ผมต.เบตง)</option>
-                    <option value="user2">นายสมชาย มั่นคง (ผจก.กฟส.เบตง)</option>
-                    <option value="user3">นายณัฐพล รักดี (วศ.6 แผนกปฏิบัติการเบตง)</option>
-                </select>
-            </div>
-            <div class="form-group" style="margin-bottom: 1.5rem;">
-                <label style="display: block; margin-bottom: 0.5rem; font-weight: 500; text-align: left;">รหัสผ่าน</label>
-                <input type="password" id="login-password" placeholder="กรอกรหัสผ่าน (ทดสอบใช้: 1234)" style="width: 100%; padding: 0.75rem; border: 1px solid #ccc; border-radius: 6px; font-family: 'Sarabun', sans-serif; font-size: 0.95rem;" required>
-            </div>
-            <button type="submit" class="btn-primary" style="width: 100%; padding: 0.8rem; font-size: 1rem; font-weight: 500; border-radius: 6px; cursor: pointer;">ลงชื่อเข้าใช้งาน</button>
-        </form>
-    </div>
-</div>
 </body>
 </html>

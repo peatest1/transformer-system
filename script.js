@@ -2,13 +2,6 @@
 // ส่วนควบคุมระบบ LOGIN และการทำ AUTO-FILL ข้อมูลผู้ใช้
 // ==========================================================================
 
-// ฐานข้อมูลผู้ใช้งานจำลองสำหรับ กฟส.เบตง
-const peaUsers = {
-    user1: { name: "นายอับดุลรอฮีม มากาเต", position: "พชง.6 ผมต.เบตง", initial: "อ" },
-    user2: { name: "นายสมชาย มั่นคง", position: "ผจก.กฟส.เบตง", initial: "ส" },
-    user3: { name: "นายณัฐพล รักดี", position: "วศ.6 แผนกปฏิบัติการเบตง", initial: "ณ" }
-};
-
 // ชื่อ Collection ใน Firestore ที่เก็บประวัติร่วมกันทุกอุปกรณ์
 const HISTORY_COLLECTION = 'transformer_history';
 
@@ -17,7 +10,12 @@ function logout() {
     if (confirm("คุณต้องการออกจากระบบหรือไม่?")) {
         localStorage.removeItem("pea_current_user");
         // ไม่ clear localStorage ทั้งหมด เพื่อเก็บข้อมูลอื่น
-        window.location.href = 'login.html';
+        // ออกจาก Firebase ด้วย (เดิมลบแค่ในเครื่อง เซสชัน Firebase ยังค้างอยู่)
+        const go = () => { window.location.href = 'login.html'; };
+        try {
+            if (window.firebase && typeof firebase.auth === 'function') { firebase.auth().signOut().then(go, go); return; }
+        } catch (e) {}
+        go();
     }
 }
 window.logout = logout;
@@ -156,133 +154,48 @@ function displayAvatar(avatarBase64, userName) {
 // Global variable to track if we're editing an existing record
 let currentEditingRecordId = null;
 
-// แคชประวัติที่โหลดมาทำสถิติหน้าแรก — กลับหน้าแรกบ่อย ๆ จะได้ไม่อ่าน Firestore ทั้ง collection ซ้ำทุกครั้ง
-// (ประหยัดโควต้าอ่าน) ล้างแคชเมื่อบันทึก/ลบประวัติ หรือครบ 5 นาที
-let _homeStatsCache = null, _homeStatsAt = 0;
-function invalidateHistoryCache() { _homeStatsCache = null; _homeStatsAt = 0; }
+// ===== สถิติหน้าแรก: อ่านประวัติจาก HistoryStore (แคชร่วม — ดู firebase-config.js) =====
+function invalidateHistoryCache() { if (window.HistoryStore) HistoryStore.invalidate(); }
 window.invalidateHistoryCache = invalidateHistoryCache;
+
+// วันที่ของบันทึก: ใช้ "วันที่ลงนาม" ในฟอร์มก่อน (วันที่ทำงานจริง) ถ้าไม่มีใช้เวลาที่กดบันทึก
+function historyRecordDate(r) {
+    const sd = r && r.data && r.data['sign-date'];
+    if (sd && /^\d{4}-\d{2}-\d{2}/.test(sd)) return new Date(sd.slice(0, 10) + 'T00:00:00');
+    return r && r.timestamp ? new Date(r.timestamp) : null;
+}
+// ค่าบำรุงรักษาของบันทึก (รวม VAT 7% แบบเดียวกับหน้ารายละเอียดค่าใช้จ่าย)
+function historyRecordCost(r) {
+    let sub = 0;
+    [1, 2, 3].forEach(s => {
+        const raw = r && r.data && r.data['cost-section-' + s];
+        try {
+            const rows = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            if (Array.isArray(rows)) rows.forEach(x => { sub += (parseFloat(x.qty) || 0) * (parseFloat(x.price) || 0); });
+        } catch (e) {}
+    });
+    return sub * 1.07;
+}
+window.historyRecordDate = historyRecordDate;
+window.historyRecordCost = historyRecordCost;
 
 async function loadHomePageStats() {
     let records = [];
-    if (_homeStatsCache && Date.now() - _homeStatsAt < 5 * 60 * 1000) {
-        records = _homeStatsCache;
-    } else try {
-        if (db) {
-            const snapshot = await db.collection(HISTORY_COLLECTION).get();
-            snapshot.forEach(doc => records.push(doc.data()));
-            _homeStatsCache = records; _homeStatsAt = Date.now();
-        }
+    try {
+        if (window.HistoryStore) records = await HistoryStore.all();
     } catch (e) {
         console.error('โหลดสถิติจาก Firestore ไม่สำเร็จ:', e);
     }
-    
-    // นับทั้งหมด
-    const total = records.length;
-    
-    // นับเดือนนี้ — ใช้ timestamp (ตัวเลข) แทนการ parse วันที่แบบไทยที่ save ไว้
-    // (new Date() ไม่สามารถแปลง string แบบไทย/พ.ศ. กลับได้แม่นยำ ทำให้เคยได้ 0 เสมอ)
-    // รองรับ record เก่าที่ไม่มี timestamp ด้วย fallback ไปพยายาม parse จาก date ตามเดิม
-    const now = new Date();
-    const thisMonth = records.filter(r => {
-        try {
-            const rDate = r.timestamp ? new Date(r.timestamp) : new Date(r.date);
-            if (isNaN(rDate.getTime())) return false;
-            return rDate.getMonth() === now.getMonth() && rDate.getFullYear() === now.getFullYear();
-        } catch {
-            return false;
-        }
-    }).length;
-    
-    // Latest 3 records - แสดง สถานที่/PEA ด้วยการเว้นบรรทัด
-    let latestInfo = '-';
-    if (records.length > 0) {
-        const last3 = records.slice(-3).reverse();
-        latestInfo = last3.map(r => {
-            const location = r.data?.['location'] || 'N/A';
-            const peaId = r.data?.['trans-id'] || 'N/A';
-            return `${location} / ${peaId}`;
-        }).join('\n');
-    }
-    
-    // คำนวณราคาค่าบำรุงรักษา จาก costState หรือ localStorage
-    let maintenanceCost = '0.00';
-    try {
-        // ดึงจาก costState ถ้าอยู่ในฟอร์ม
-        if (typeof costState !== 'undefined') {
-            let cost = 0;
-            [1,2,3].forEach(s => {
-                if (costState[s]) {
-                    costState[s].forEach(row => {
-                        cost += (parseFloat(row.qty) || 0) * (parseFloat(row.price) || 0);
-                    });
-                }
-            });
-            maintenanceCost = cost.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
-        } else {
-            // ดึงจากบันทึกทั้งหมด
-            let totalCost = 0;
-            records.forEach(r => {
-                if (r.data) {
-                    [1,2,3].forEach(s => {
-                        const section = r.data[`cost-section-${s}`];
-                        if (typeof section === 'string') {
-                            try {
-                                const parsed = JSON.parse(section);
-                                if (Array.isArray(parsed)) {
-                                    parsed.forEach(row => {
-                                        totalCost += (parseFloat(row.qty) || 0) * (parseFloat(row.price) || 0);
-                                    });
-                                }
-                            } catch (e) {}
-                        }
-                    });
-                }
-            });
-            maintenanceCost = totalCost.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
-        }
-    } catch (e) {
-        console.warn('Cost calc error:', e);
-    }
-    
-    // อัปเดต DOM
-    const statsTotal = document.getElementById('stats-total');
-    const statsMonth = document.getElementById('stats-month');
-    const statsLatest = document.getElementById('stats-latest');
-    const statsMaintenance = document.getElementById('stats-maintenance');
-    
-    if (statsTotal) statsTotal.textContent = total;
-    if (statsMonth) statsMonth.textContent = thisMonth;
-    if (statsLatest) statsLatest.textContent = latestInfo;
-    if (statsMaintenance) statsMaintenance.textContent = maintenanceCost + ' บาท';
-
-    // ✅ การ์ด "บันทึกล่าสุด" — เดิมค้างที่ข้อความ "loading..." ตลอดเพราะไม่เคยมีโค้ด
-    // มาอัปเดตเลย ตอนนี้แสดงรายการ 5 รายการล่าสุดจริง
-    const recentEl = document.getElementById('recent-records');
-    if (recentEl) {
-        if (records.length === 0) {
-            recentEl.innerHTML = '<div style="text-align:center; color:#8B8290; padding:1rem 0;">ยังไม่มีบันทึก</div>';
-        } else {
-            const sorted = records.slice().sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-            const latest5 = sorted.slice(0, 5);
-            recentEl.innerHTML = latest5.map(r => {
-                const loc = r.location || 'ไม่ระบุสถานที่';
-                const pea = r.peaId || '-';
-                const dateStr = r.date || '-';
-                return `
-                    <div style="display:flex; justify-content:space-between; align-items:center; padding:0.6rem 0; border-bottom:1px solid #F3EEE4;">
-                        <div>
-                            <div style="font-weight:600; color:#241B2E; font-size:0.88rem;">${loc}</div>
-                            <div style="color:#8B8290; font-size:0.76rem; margin-top:0.15rem;">PEA ${pea}</div>
-                        </div>
-                        <div style="color:#8B8290; font-size:0.76rem; white-space:nowrap; margin-left:0.6rem;">${dateStr}</div>
-                    </div>
-                `;
-            }).join('');
-        }
-    }
-
-    // ✅ การ์ด "สถิติการบำรุงรักษา" — เดิมมี <canvas> อยู่แต่ไม่มีโค้ดวาดกราฟเลย
-    // (ไม่ได้โหลดไลบรารี Chart.js ด้วยซ้ำ) ตอนนี้วาดกราฟแท่งจำนวนบันทึกย้อนหลัง 6 เดือน
+    const year = new Date().getFullYear();
+    const thisYear = records.filter(r => { const d = historyRecordDate(r); return d && d.getFullYear() === year; });
+    const cost = thisYear.reduce((a, r) => a + historyRecordCost(r), 0);
+    const fmt = n => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('stats-year', thisYear.length.toLocaleString('th-TH'));
+    set('stats-maintenance', fmt(cost) + ' บาท');
+    set('stats-total', records.length.toLocaleString('th-TH'));
+    set('stats-year-label', 'บันทึกปี ' + (year + 543));
+    set('stats-cost-label', 'ค่าบำรุงรักษาปี ' + (year + 543) + ' (รวม VAT)');
     renderStatsChart(records);
 }
 
@@ -310,8 +223,8 @@ function renderStatsChart(records) {
     const thaiMonthShort = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
     const labels = months.map(m => `${thaiMonthShort[m.month]} ${String(m.year + 543).slice(-2)}`);
     const counts = months.map(m => records.filter(r => {
-        if (!r.timestamp) return false;
-        const d = new Date(r.timestamp);
+        const d = historyRecordDate(r);
+        if (!d) return false;
         return d.getFullYear() === m.year && d.getMonth() === m.month;
     }).length);
 
@@ -344,30 +257,6 @@ function renderStatsChart(records) {
 document.addEventListener("DOMContentLoaded", () => {
     checkLoginSession();
 
-    // ดักจับเหตุการณ์การเข้าสู่ระบบ
-    const loginForm = document.getElementById("login-form");
-    if (loginForm) {
-        loginForm.addEventListener("submit", (e) => {
-            e.preventDefault();
-            const selectedKey = document.getElementById("login-user-select").value;
-            const passwordInput = document.getElementById("login-password").value;
-
-            // ตรวจสอบรหัสผ่านอย่างง่าย (กำหนดให้เป็น 1234 เพื่อความสะดวกในการทดสอบ)
-            if (passwordInput === "1234") {
-                const userData = peaUsers[selectedKey];
-                if (userData) {
-                    // บันทึกข้อมูลลง Session Storage หรือ Local Storage
-                    localStorage.setItem("pea_current_user", JSON.stringify(userData));
-                    
-                    // ปิดหน้าล็อกอินและกรอกข้อมูลฟอร์ม
-                    checkLoginSession();
-                }
-            } else {
-                alert("รหัสผ่านไม่ถูกต้อง! (ทดสอบด้วยรหัส: 1234)");
-            }
-        });
-    }
-
     // ดักจับเหตุการณ์การออกจากระบบ
     const btnLogout = document.getElementById("btn-logout");
     if (btnLogout) {
@@ -378,8 +267,6 @@ document.addEventListener("DOMContentLoaded", () => {
 // ฟังก์ชันตรวจสอบ Session และทำการ Auto-fill ลงฟิลด์ข้อมูล
 function checkLoginSession() {
     const sessionData = localStorage.getItem("pea_current_user");
-    const loginModal = document.getElementById("login-modal");
-    const profileInfo = document.getElementById("user-profile-info");
 
     if (sessionData) {
         const currentUser = JSON.parse(sessionData);
@@ -389,18 +276,14 @@ function checkLoginSession() {
         // จะไม่บล็อกหรือรบกวนการแสดงผลหลักด้านบน แม้ Firestore จะช้าหรือ error ก็ตาม
         refreshProfileFromCloud(currentUser);
     } else {
-        // หากไม่มีการล็อกอิน ให้บังคับเปิดหน้าต่าง Login Modal ไว้
-        if (loginModal) loginModal.style.display = "flex";
-        if (profileInfo) profileInfo.style.display = "none";
+        window.location.href = 'login.html';
     }
 }
 
 function renderLoggedInUI(currentUser) {
-    const loginModal = document.getElementById("login-modal");
     const profileInfo = document.getElementById("user-profile-info");
 
-    // 1. ซ่อนหน้าต่าง Login และแสดงแถบโปรไฟล์บน Header
-    if (loginModal) loginModal.style.display = "none";
+    // 1. แสดงแถบโปรไฟล์บน Header
     if (profileInfo) {
         profileInfo.style.display = "flex";
         profileInfo.classList.add('show');
@@ -480,6 +363,7 @@ function renderLoggedInUI(currentUser) {
 async function refreshProfileFromCloud(currentUser) {
     if (!(currentUser.uid && typeof db !== 'undefined' && db)) return;
     try {
+        if (window.waitAuth) await waitAuth();
         const docSnap = await db.collection('users').doc(currentUser.uid).get();
         if (!docSnap.exists) return;
         const cloud = docSnap.data();
@@ -729,6 +613,7 @@ async function loadHistoryRecord(id, options = {}) {
     const skipNavigate = options.skipNavigate === true;
     try {
         if (!db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
+        if (window.waitAuth) await waitAuth();
         const docSnap = await db.collection(HISTORY_COLLECTION).doc(String(id)).get();
         if (!docSnap.exists) {
             alert('ไม่พบประวัตินี้');
@@ -798,6 +683,7 @@ async function loadHistoryRecord(id, options = {}) {
     async function printHistoryRecord(id) {
         let sig = '';
         try {
+            if (window.waitAuth) await waitAuth();
             const snap = await db.collection(HISTORY_COLLECTION).doc(String(id)).get();
             if (snap.exists) sig = snap.data().signature || '';
         } catch (e) { console.error(e); }
@@ -815,10 +701,9 @@ async function loadHistoryRecord(id, options = {}) {
         tbody.innerHTML = '<tr><td colspan="4">กำลังโหลดประวัติ...</td></tr>';
         try {
             if (!db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
-            const snapshot = await db.collection(HISTORY_COLLECTION).orderBy('id', 'desc').get();
+            const all = await HistoryStore.all({ maxAge: 60 * 1000 });
             tbody.innerHTML = '';
-            snapshot.forEach(doc => {
-                const r = doc.data();
+            all.slice().sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0)).forEach(r => {
                 let tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td>${r.date}</td>

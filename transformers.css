@@ -95,7 +95,7 @@
 }
 .db-more:hover { background: var(--bg-color); }
 
-.db-mini-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.4rem; margin-bottom: 0.6rem; }
+.db-mini-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin-bottom: 0.6rem; }
 .db-mini-stats > div { background: var(--bg-color); border-radius: 10px; padding: 0.5rem 0.6rem; display: flex; flex-direction: column; }
 .db-mini-stats span { font-size: 0.72rem; color: var(--text-muted); }
 .db-mini-stats strong { font-family: var(--font-display); font-size: 1rem; color: var(--primary-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -406,4 +406,32 @@ html, body { overscroll-behavior: none; }
     .hs-main { max-width: none; padding-left: 2.5rem; padding-right: 2.5rem; }
     #registry-page .tr-page-body { max-width: none; padding-left: 2.5rem; padding-right: 2.5rem; }
     .db-panes { gap: 2rem; }
+}
+
+/* ===== งานที่ต้องติดตาม + แผนงาน 3 เดือน ===== */
+.db-row { display: grid; grid-template-columns: 1fr; gap: 0 1rem; }
+.db-follow { display: grid; grid-template-columns: 1fr; gap: 0.6rem 1.6rem; }
+.db-pane-col { min-width: 0; }
+.db-note { margin: 0.4rem 0 0; font-size: 0.74rem; color: var(--text-muted); }
+#tr-follow .tr-mini-side { display: flex; align-items: center; gap: 0.4rem; }
+#tr-follow .tr-btn-sm { padding: 0.25rem 0.6rem; font-size: 0.76rem; white-space: nowrap; }
+.db-plan-row { display: grid; grid-template-columns: 8.5rem 1fr auto; align-items: center; gap: 0.6rem; width: 100%;
+    background: none; border: 0; border-bottom: 1px solid #F3EEE4; padding: 0.55rem 0.1rem; font-family: inherit; text-align: left; color: var(--text-main); }
+.db-plan-row:not([disabled]) { cursor: pointer; }
+.db-plan-row:not([disabled]):hover { background: #FBF7F1; }
+.db-plan-lbl { font-size: 0.82rem; font-weight: 600; }
+.db-plan-bar { height: 10px; border-radius: 6px; background: #F3EEE4; overflow: hidden; }
+.db-plan-bar i { display: block; height: 100%; border-radius: 6px; min-width: 4px; background: currentColor; }
+.db-plan-bar i.tr-st-overdue { color: #C0473B; } .db-plan-bar i.tr-st-soon { color: #D08A3C; } .db-plan-bar i.tr-st-ok { color: #3E8E5E; }
+.db-plan-n { font-size: 0.82rem; font-weight: 600; text-align: right; white-space: nowrap; }
+.db-plan-n small { display: block; font-weight: 400; color: var(--text-muted); font-size: 0.7rem; }
+@media (min-width: 700px) { .db-follow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .db-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+#tr-follow .db-pane-head { display: block; }
+.tr-pill.tr-st-sent { background: #EEE8F6; color: #5B3F8C; }
+.db-tab-n.tr-st-sent { color: #5B3F8C; }
+.db-sub-pill { font-style: normal; display: none; }
+@media (max-width: 699px) {
+    #tr-follow li.has-act .tr-pill { display: none; }
+    #tr-follow li.has-act .db-sub-pill { display: inline; }
 }

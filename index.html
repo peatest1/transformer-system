@@ -8,15 +8,18 @@
             document.documentElement.classList.add('no-user');
             location.replace('login.html');
         }
+        else document.documentElement.classList.add('splashing');
     </script>
     <style>
         /* ===== หน้า intro ตอนเปิดแอป (ใส่ไว้ในหน้าเลย ให้ขึ้นทันทีก่อนไฟล์ CSS อื่นโหลดเสร็จ) ===== */
         html { background: #3D2352; }
         #app-splash { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center;
-            gap: 14px; padding: 24px; background: radial-gradient(120% 90% at 50% 35%, #52346B 0%, #3D2352 55%, #2A1838 100%);
+            gap: 14px; padding: 24px; background-color: #3D2352; background-image: radial-gradient(120% 90% at 50% 35%, #52346B 0%, #3D2352 55%, #2A1838 100%);
             color: #FBF8F3; font-family: 'Sarabun', Tahoma, sans-serif; text-align: center; transition: opacity .45s ease, visibility .45s; }
         #app-splash.hide { opacity: 0; visibility: hidden; }
         html.no-user #app-splash { display: none; }
+        /* ระหว่างหน้า intro: ให้แถบเวลา/แบตเตอรี่ด้านบน (iPhone) เป็นสีม่วงกลืนกับหน้า intro */
+        html.splashing, html.splashing body { background-color: #3D2352 !important; }
         #app-splash img { width: min(260px, 62vw); height: auto; margin-bottom: 18px; animation: sp-in .7s cubic-bezier(.2,.8,.2,1) both; }
         #app-splash .sp-title { font-family: 'Kanit', Tahoma, sans-serif; font-weight: 600; font-size: clamp(1.25rem, 4.6vw, 1.7rem); animation: sp-up .6s .15s ease both; }
         #app-splash .sp-sub { font-size: clamp(.95rem, 3.4vw, 1.1rem); color: #E4D8EC; animation: sp-up .6s .25s ease both; }
@@ -70,10 +73,13 @@
             function hide() {
                 if (done) return; done = true;
                 const el = document.getElementById('app-splash');
-                if (!el) return;
+                if (!el) { document.documentElement.classList.remove('splashing'); return; }
                 setTimeout(() => {
                     el.classList.add('done');
-                    setTimeout(() => { el.classList.add('hide'); setTimeout(() => el.remove(), 600); }, 350);
+                    setTimeout(() => {
+                        document.documentElement.classList.remove('splashing');
+                        el.classList.add('hide'); setTimeout(() => el.remove(), 600);
+                    }, 350);
                 }, Math.max(0, MIN - (Date.now() - t0)));
             }
             window.addEventListener('tr-dashboard-ready', hide);

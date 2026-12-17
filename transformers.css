@@ -481,3 +481,9 @@ html, body { overscroll-behavior: none; }
     #app-container { max-width: none; padding-left: 2.5rem; padding-right: 2.5rem; }
 }
 .hs-user { cursor: pointer; }
+
+/* ปุ่มสไลด์ประชุมที่หัวการ์ดสถิติ */
+.db-head-act { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .6rem; }
+.db-head-act h3 { margin: 0; }
+.db-present { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; flex: none; }
+.db-present .ic { width: 1.05em; height: 1.05em; }

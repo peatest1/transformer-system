@@ -84,12 +84,11 @@
                 <button type="button" class="hs-navlink" onclick="TRUI.openSettings()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg> ตั้งค่า</button>
             </nav>
 
-            <div class="hs-user">
+            <div class="hs-user" role="button" tabindex="0" title="ตั้งค่าผู้ใช้" onclick="TRUI.openSettings()">
                 <div class="hs-user-text">
                     <div class="hs-user-name" id="home-user-name-header">-</div>
                     <div class="hs-user-pos" id="home-user-pos-header">-</div>
                 </div>
-                <button type="button" class="hs-logout" onclick="logout()" title="ออกจากระบบ" aria-label="ออกจากระบบ"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></button>
             </div>
         </header>
 
@@ -198,9 +197,6 @@
                     <button type="button" id="btn-history" title="ประวัติบันทึกข้อมูล">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                         ประวัติ
-                    </button>
-                    <button type="button" id="btn-logout" title="ออกจากระบบ">
-                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg> ออกจากระบบ
                     </button>
                 </div>
             </div>
@@ -661,6 +657,7 @@
                     <option value="highway">แขวงทางหลวง</option>
                 </select>
                 <select id="tr-reg-contact" aria-label="สถานะการติดต่อ"></select>
+                <select id="tr-reg-sort" class="tr-mobile-only" aria-label="เรียงลำดับ"></select>
             </div>
             <div class="tr-chips">
                 <button type="button" class="tr-chip" data-filter="all">ทั้งหมด <span class="tr-chip-n"></span></button>

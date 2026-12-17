@@ -463,3 +463,21 @@ html, body { overscroll-behavior: none; }
     #history-table td:nth-child(4) { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
     #history-table td[colspan] { grid-column: 1 / -1; grid-row: auto; text-align: center; color: var(--text-muted); }
 }
+
+/* ===== เรียงลำดับตารางทะเบียน ===== */
+.tr-table th.tr-sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+.tr-table th.tr-sortable:hover { background: #EFE6F6; }
+.tr-table th.tr-sortable.on { color: #2A1640; }
+.tr-sort-ic { display: inline-block; min-width: 1em; margin-left: 0.25rem; font-size: 0.7rem; color: #C97B3D; }
+.tr-table th.tr-sortable:not(.on) .tr-sort-ic::after { content: '⇅'; color: #B9AEC4; font-size: 0.75rem; }
+@media (min-width: 761px) { .tr-mobile-only { display: none !important; } }
+@media (max-width: 760px) { #tr-reg-sort { flex: 1 1 100%; max-width: none; } }
+
+/* ===== หน้าแบบฟอร์มบันทึก: เต็มจอบน PC, ชื่อระบบบรรทัดเดียว ===== */
+@media (min-width: 1100px) {
+    .app-header h1 { white-space: nowrap; }
+}
+@media (min-width: 1280px) {
+    #app-container { max-width: none; padding-left: 2.5rem; padding-right: 2.5rem; }
+}
+.hs-user { cursor: pointer; }

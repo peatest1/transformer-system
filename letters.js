@@ -964,8 +964,14 @@
                     ${field('ชื่อผู้ลงนาม', 'signName', 'text', 'span-2')}
                     ${field('ตำแหน่งผู้ลงนาม', 'signPos', 'textarea', 'span-2')}
                     ${field('ส่วนงานท้ายหนังสือ', 'footer', 'textarea', 'span-2')}
-                    <div class="lt-f span-2 tr-muted">ข้อความที่แก้จะถูกจำไว้เมื่อกดพิมพ์ (ใช้ร่วมกันทุกเครื่อง แยกตามรูปแบบหนังสือ)
-                        <button type="button" class="tr-btn tr-btn-sm" onclick="TRLetters.resetTexts()">คืนค่าข้อความตั้งต้น</button></div>
+                    <div class="lt-f span-2 lt-text-actions">
+                        <div class="tr-muted">แก้ข้อความแล้วพิมพ์ได้เลย — ถ้าอยากให้หนังสือครั้งต่อไปใช้ข้อความนี้ด้วย ให้กด "บันทึกเป็นข้อความตั้งต้น" (ใช้ร่วมกันทุกเครื่อง แยกตามรูปแบบหนังสือ)</div>
+                        <div class="lt-text-btns">
+                            <button type="button" class="tr-btn tr-btn-sm tr-btn-primary" onclick="TRLetters.saveTextDefaults()">บันทึกเป็นข้อความตั้งต้น</button>
+                            <button type="button" class="tr-btn tr-btn-sm" onclick="TRLetters.resetTexts()">คืนค่าข้อความตั้งต้น</button>
+                        </div>
+                        <button type="button" class="lt-link" onclick="TRLetters.resetTexts(true)">ใช้ข้อความต้นฉบับของระบบ</button>
+                    </div>
                 </div>
             </details>
             <details class="lt-panel lt-head-panel" ${openHead ? 'open' : ''}>
@@ -1048,10 +1054,25 @@
 
     function addCost() { st.letters[0].costs.push({ item: '', amount: 0 }); renderEditor(); }
     function removeCost(i) { st.letters[0].costs.splice(i, 1); renderEditor(); }
-    function resetTexts() {
-        if (!confirm('คืนข้อความของหนังสือแบบนี้เป็นค่าตั้งต้น?')) return;
-        const k = st.type === 'completion' ? 'completion' : st.common.style;
-        st.texts[k] = clone(DEFAULTS.texts[k]);
+    // ข้อความตั้งต้น: บันทึกไว้ใน settings.texts (ใช้ร่วมกันทุกเครื่อง) — หนังสือใหม่ทุกฉบับเริ่มจากชุดนี้
+    const textKey = () => st.type === 'completion' ? 'completion' : st.common.style;
+    async function saveTextDefaults() {
+        const k = textKey();
+        if (!confirm('บันทึกข้อความในหนังสือแบบนี้เป็นข้อความตั้งต้น?\nหนังสือที่ออกครั้งต่อไปจะเริ่มจากข้อความชุดนี้')) return;
+        st.settings = st.settings || await loadSettings();
+        st.settings.texts = st.settings.texts || {};
+        st.settings.texts[k] = clone(st.texts[k]);
+        await saveSettings(st.settings);
+        if (window.TRUI && TRUI.toast) TRUI.toast('บันทึกข้อความตั้งต้นแล้ว');
+    }
+    // factory = true → ข้อความต้นฉบับของระบบ, ไม่งั้นกลับไปใช้ข้อความตั้งต้นที่บันทึกไว้
+    function resetTexts(factory) {
+        const k = textKey();
+        const msg = factory ? 'ใช้ข้อความต้นฉบับของระบบในหนังสือฉบับนี้?\n(ข้อความตั้งต้นที่บันทึกไว้ยังอยู่ ถ้าต้องการแทนที่ให้กด "บันทึกเป็นข้อความตั้งต้น" อีกครั้ง)'
+            : 'ยกเลิกข้อความที่แก้ในฉบับนี้ แล้วกลับไปใช้ข้อความตั้งต้นที่บันทึกไว้?';
+        if (!confirm(msg)) return;
+        const saved = !factory && st.settings && st.settings.texts && st.settings.texts[k];
+        st.texts[k] = clone(saved || DEFAULTS.texts[k]);
         renderEditor();
     }
 
@@ -1122,7 +1143,7 @@
         const s = st.settings, c = st.common;
         s.office = c.office; s.prefix = c.prefix; s.thaiDigits = !!c.thaiDigits;
         s.printLogo = !!c.printLogo; s.printOffice = !!c.printOffice;
-        s.texts = clone(st.texts);
+        // ข้อความในหนังสือไม่บันทึกอัตโนมัติตอนพิมพ์แล้ว — ใช้ปุ่ม "บันทึกเป็นข้อความตั้งต้น"
         saveSettings(s);
     }
 
@@ -1188,7 +1209,7 @@
     });
 
     window.TRLetters = {
-        openNotice, openNoticeBulk, openCompletion, printLetters, addCost, removeCost, resetTexts, close,
+        openNotice, openNoticeBulk, openCompletion, printLetters, addCost, removeCost, resetTexts, saveTextDefaults, close,
         openPrices, savePrices, pickGo, custGo, recGo, openCover, coverGo, editCoverItems, bahtText, datesText, tierFor, _td: td
     };
 })();

@@ -253,11 +253,6 @@ function renderStatsChart(records) {
 document.addEventListener("DOMContentLoaded", () => {
     checkLoginSession();
 
-    // ดักจับเหตุการณ์การออกจากระบบ
-    const btnLogout = document.getElementById("btn-logout");
-    if (btnLogout) {
-        btnLogout.addEventListener("click", logout);
-    }
 });
 
 // ฟังก์ชันตรวจสอบ Session และทำการ Auto-fill ลงฟิลด์ข้อมูล
@@ -933,27 +928,27 @@ async function loadHistoryRecord(id, options = {}) {
                     <tr>
                         <td class="t-center" rowspan="3">1</td>
                         <td>ตรวจสอบค่าฉนวนขดลวด <span>พี – จี</span></td>
-                        <td class="t-center">0 M&Omega;(30&deg;)</td>
-                        <td class="t-center">> 500 M&Omega;(30&deg;)</td>
-                        <td>ค่าที่วัดได้ <span class="p-dotted">${v('meas-pg')}</span> M&Omega;</td>
+                        <td class="t-center">0 M<span class="ohm">&Omega;</span>(30&deg;)</td>
+                        <td class="t-center">> 500 M<span class="ohm">&Omega;</span>(30&deg;)</td>
+                        <td>ค่าที่วัดได้ <span class="p-dotted">${v('meas-pg')}</span> M<span class="ohm">&Omega;</span></td>
                         <td class="t-center check-mark">${check(v('res-pg'), 'มาตรฐาน')}</td>
                         <td class="t-center check-mark">${check(v('res-pg'), 'ต่ำกว่ามาตรฐาน')}</td>
                         <td class="t-center">${v('fix-pg')}</td>
                     </tr>
                     <tr>
                         <td>ตรวจสอบค่าฉนวนขดลวด <span>พี – เอส</span></td>
-                        <td class="t-center">> 400 M&Omega;(30&deg;)</td>
-                        <td class="t-center">> 500 M&Omega;(30&deg;)</td>
-                        <td>ค่าที่วัดได้ <span class="p-dotted">${v('meas-ps')}</span> M&Omega;</td>
+                        <td class="t-center">> 400 M<span class="ohm">&Omega;</span>(30&deg;)</td>
+                        <td class="t-center">> 500 M<span class="ohm">&Omega;</span>(30&deg;)</td>
+                        <td>ค่าที่วัดได้ <span class="p-dotted">${v('meas-ps')}</span> M<span class="ohm">&Omega;</span></td>
                         <td class="t-center check-mark">${check(v('res-ps'), 'มาตรฐาน')}</td>
                         <td class="t-center check-mark">${check(v('res-ps'), 'ต่ำกว่ามาตรฐาน')}</td>
                         <td class="t-center">${v('fix-ps')}</td>
                     </tr>
                     <tr>
                         <td>ตรวจสอบค่าฉนวนขดลวด <span>เอส – จี</span></td>
-                        <td class="t-center">> 400 M&Omega;(30&deg;)</td>
-                        <td class="t-center">> 500 M&Omega;(30&deg;)</td>
-                        <td>ค่าที่วัดได้ <span class="p-dotted">${v('meas-sg')}</span> M&Omega;</td>
+                        <td class="t-center">> 400 M<span class="ohm">&Omega;</span>(30&deg;)</td>
+                        <td class="t-center">> 500 M<span class="ohm">&Omega;</span>(30&deg;)</td>
+                        <td>ค่าที่วัดได้ <span class="p-dotted">${v('meas-sg')}</span> M<span class="ohm">&Omega;</span></td>
                         <td class="t-center check-mark">${check(v('res-sg'), 'มาตรฐาน')}</td>
                         <td class="t-center check-mark">${check(v('res-sg'), 'ต่ำกว่ามาตรฐาน')}</td>
                         <td class="t-center">${v('fix-sg')}</td>
@@ -970,7 +965,7 @@ async function loadHistoryRecord(id, options = {}) {
                     </tr>
                     <tr>
                         <td class="t-center">3</td>
-                        <td colspan="7">ค่ากราวด์ <span class="p-dotted">${v('meas-ground')}</span> &Omega;</td>
+                        <td colspan="7">ค่ากราวด์ <span class="p-dotted">${v('meas-ground')}</span> <span class="ohm">&Omega;</span></td>
                     </tr>
                 </table>
 
@@ -1155,7 +1150,7 @@ async function loadHistoryRecord(id, options = {}) {
                         <td class="t-center">4</td>
                         <td>ตำแหน่ง TAP CHANGER</td>
                         <td>ตรงตามหมายเลข</td>
-                        <td class="t-center check-mark" colspan="2"><span class="p-dotted">${v('gen-tap')}</span></td>
+                        <td class="t-center" colspan="2"><span class="p-dotted p-tapval">${v('gen-tap')}</span></td>
                         <td></td>
                         <td>${v('gen-tap-rem')}</td>
                     </tr>

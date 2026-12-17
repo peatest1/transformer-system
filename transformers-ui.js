@@ -61,6 +61,7 @@
         loaded: false,
         loading: null,
         filter: 'all',       // all | overdue | dueSoon | ok | unknown | inactive | doneThisMonth | review
+        sort: { key: 'due', dir: 1 },   // เรียงตาม: status | pea | name | kva | last | due (dir 1 = น้อยไปมาก)
         group: 'all',
         contact: 'all',      // all | none | ค่าใน CONTACT
         query: '',
@@ -387,10 +388,43 @@
             if (!q) return true;
             return [t.peaNo, t.ca, t.name, t.location, t.meterNo, t.phone, t.businessType, t.subGroup, t.customerStatus]
                 .some(v => v && String(v).toLowerCase().includes(q));
-        }).sort((a, b) => {
-            const ka = a._due.nextDue || '9999', kb = b._due.nextDue || '9999';
-            return ka.localeCompare(kb) || (a.peaNo || '').localeCompare(b.peaNo || '');
-        });
+        }).sort(compareBy(state.sort));
+    }
+
+    // ---- เรียงลำดับตารางทะเบียน (กดหัวคอลัมน์) ----
+    const STATUS_ORDER = { overdue: 0, dueSoon: 1, ok: 2, unknown: 3, inactive: 4 };
+    const SORTS = {
+        status: { label: 'สถานะ', get: t => [STATUS_ORDER[t._due.status] ?? 9, t._due.daysLeft ?? 1e9] },
+        pea: { label: 'PEA', get: t => [t.peaNo || '\uffff'] },
+        name: { label: 'ชื่อผู้ใช้ไฟ', get: t => [t.name || t.location || '\uffff'] },
+        kva: { label: 'ขนาด kVA', get: t => [parseFloat(t.kva) || 0] },
+        last: { label: 'บำรุงรักษาล่าสุด', get: t => [t.lastMaintenance || '0000'] },
+        due: { label: 'วาระถัดไป', get: t => [t._due.nextDue || '9999'] }
+    };
+    function cmpVal(a, b) {
+        if (typeof a === 'number' && typeof b === 'number') return a - b;
+        return String(a).localeCompare(String(b), 'th');
+    }
+    function compareBy(sort) {
+        const def = SORTS[sort.key] || SORTS.due;
+        return (a, b) => {
+            const ka = def.get(a), kb = def.get(b);
+            for (let i = 0; i < ka.length; i++) { const c = cmpVal(ka[i], kb[i]); if (c) return c * sort.dir; }
+            return (a.peaNo || '').localeCompare(b.peaNo || '');
+        };
+    }
+    function setSort(key, dir) {
+        if (!SORTS[key]) return;
+        if (dir) state.sort = { key, dir };
+        else state.sort = state.sort.key === key ? { key, dir: -state.sort.dir } : { key, dir: 1 };
+        const sel = $('tr-reg-sort'); if (sel) sel.value = state.sort.key + ':' + state.sort.dir;
+        renderRegistry();
+    }
+    function sortTh(key, label) {
+        const on = state.sort.key === key;
+        const arrow = on ? (state.sort.dir > 0 ? '▲' : '▼') : '';
+        return `<th class="tr-sortable${on ? ' on' : ''}" onclick="TRUI.sortBy('${key}')" aria-sort="${on ? (state.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"
+            title="กดเพื่อเรียงตาม${SORTS[key].label}">${label}<span class="tr-sort-ic">${arrow}</span></th>`;
     }
 
     function renderRegistry() {
@@ -418,8 +452,8 @@
         list.innerHTML = `
             <table class="tr-table">
                 <thead><tr>
-                    <th>สถานะ</th><th>PEA / CA</th><th>ผู้ใช้ไฟ / สถานที่</th><th>kVA</th>
-                    <th>บำรุงรักษาล่าสุด</th><th>วาระถัดไป</th><th></th>
+                    ${sortTh('status', 'สถานะ')}${sortTh('pea', 'PEA / CA')}${sortTh('name', 'ผู้ใช้ไฟ / สถานที่')}${sortTh('kva', 'kVA')}
+                    ${sortTh('last', 'บำรุงรักษาล่าสุด')}${sortTh('due', 'วาระถัดไป')}<th></th>
                 </tr></thead>
                 <tbody>${items.slice(0, LIMIT).map(rowHtml).join('')}</tbody>
             </table>
@@ -1175,6 +1209,17 @@
         }
         const g = $('tr-reg-group');
         if (g) g.addEventListener('change', () => { state.group = g.value; renderRegistry(); });
+        const so = $('tr-reg-sort');
+        if (so) {
+            so.innerHTML = Object.keys(SORTS).map(k => {
+                const L = SORTS[k].label;
+                const [up, down] = k === 'status' ? ['ด่วนก่อน', 'ด่วนหลัง'] : (k === 'kva' ? ['เล็ก → ใหญ่', 'ใหญ่ → เล็ก'] :
+                    (k === 'last' || k === 'due') ? ['เก่า → ใหม่', 'ใหม่ → เก่า'] : ['ก → ฮ / 0 → 9', 'ฮ → ก / 9 → 0']);
+                return `<option value="${k}:1">เรียง: ${L} (${up})</option><option value="${k}:-1">เรียง: ${L} (${down})</option>`;
+            }).join('');
+            so.value = state.sort.key + ':' + state.sort.dir;
+            so.addEventListener('change', () => { const [k, d] = so.value.split(':'); setSort(k, Number(d)); });
+        }
         document.querySelectorAll('#registry-page .tr-chip').forEach(b => {
             b.addEventListener('click', () => { state.filter = b.dataset.filter; syncFilterUI(); renderRegistry(); });
         });
@@ -1197,7 +1242,7 @@
 
     window.TRUI = {
         openRegistry, openDetail, saveDetail, closeModal, startMaintenance, openImport, commitImport,
-        exportExcel, exportHistoryExcel, renderDashboard, dashTab: setDashTab, openRecord, showPage, syncFromHistory, addUnmatched,
+        exportExcel, exportHistoryExcel, renderDashboard, sortBy: setSort, dashTab: setDashTab, openRecord, showPage, syncFromHistory, addUnmatched,
         addNew: () => openDetail(''), remove: removeTransformer,
         // ใช้โดย letters.js
         load: loadTransformers, find: findById, data: () => state.list, save: saveTransformer, visible: filtered,

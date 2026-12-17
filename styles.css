@@ -793,18 +793,27 @@ select {
         border-bottom: 1.5px solid #3D2352;
         padding-bottom: 4px;
     }
+    /* โลโก้วางลอย (absolute) สูงเท่าหัวกระดาษ — ขยายได้โดยไม่ดันเนื้อหาลง */
+    .p-header-row { position: relative; min-height: 72px; }
     .p-logo-left {
-        width: 65px;
+        width: 86px;
         flex-shrink: 0;
+        align-self: stretch;
+        position: relative;
     }
     .p-logo-left img {
-        width: 58px;
-        height: auto;
+        position: absolute;
+        left: 0;
+        bottom: -3px;          /* ชิดเส้นหัวกระดาษ ไม่ล้นขึ้นบน ไม่ดันเนื้อหาลง */
+        height: 69px;
+        width: auto;
     }
     .p-logo-right {
-        width: 65px;
+        width: 86px;
         flex-shrink: 0;
     }
+    /* หัวเรื่องหน้าค่าใช้จ่าย: บรรทัดเดียว */
+    .p-title { white-space: nowrap; }
     .p-header-center {
         flex: 1;
         text-align: center;
@@ -867,6 +876,11 @@ select {
     }
 
     .t-center { text-align: center; }
+
+    /* Ω ในฟอนต์สำรองตัวใหญ่กว่าตัวไทย — ย่อให้ใกล้ข้อความรอบข้าง */
+    .ohm { font-size: 0.72em; line-height: 1; font-weight: normal; }
+    /* ค่าตำแหน่ง TAP: ใช้ฟอนต์เดียวกับเอกสาร */
+    .p-tapval { font-family: 'TH SarabunPSK Web', 'TH SarabunPSK', 'Sarabun', serif; font-size: 16pt; font-weight: normal; }
 
     .check-mark {
         font-family: sans-serif;

@@ -189,6 +189,10 @@
     }
 
     async function renderDashboard() {
+        try { await renderDashboardInner(); }
+        finally { window.dispatchEvent(new Event('tr-dashboard-ready')); }   // ปิดหน้า intro (index.html)
+    }
+    async function renderDashboardInner() {
         const box = $('tr-dashboard');
         if (!box) return;
         renderGreeting();

@@ -1,0 +1,130 @@
+/* =====================================================================
+   สไลด์ประชุมประจำเดือน (meeting.js)
+   สไลด์ขนาด 1920×1080 แล้วย่อ/ขยายให้พอดีจอด้วย transform
+   ===================================================================== */
+.mt-view{position:fixed;inset:0;z-index:5000;background:#1E1328;display:none;flex-direction:column}
+.mt-view.show{display:flex}
+body.mt-open{overflow:hidden}
+.mt-bar{display:flex;align-items:center;gap:.5rem;padding:max(.6rem, env(safe-area-inset-top)) 1rem .6rem;background:#2A1838;color:#F3ECF6;flex-wrap:wrap;font-family:'Sarabun',Tahoma,sans-serif}
+.mt-bar .mt-title{font-family:'Kanit',Tahoma,sans-serif;font-weight:500;margin-right:auto;white-space:nowrap}
+.mt-bar button,.mt-bar select{font:inherit;font-size:.95rem;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#FBF8F3;padding:.45rem .85rem;cursor:pointer}
+.mt-bar select option{color:#2A1838}
+.mt-bar button:hover{background:rgba(255,255,255,.16)}
+.mt-bar .mt-primary{background:#C97B3D;border-color:#C97B3D;color:#1E1328;font-weight:600}
+.mt-bar .mt-count{min-width:4.5rem;text-align:center;font-variant-numeric:tabular-nums}
+.mt-stage{position:relative;flex:1;overflow:hidden}
+.mt-stage .mt-deck{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.mt-deck .mt-slide{position:absolute;inset:0;width:1920px;height:1080px;box-sizing:border-box;overflow:hidden;display:none}
+.mt-deck .mt-slide.active{display:flex}
+.mt-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#E4D8EC;font-size:1.2rem;text-align:center;padding:2rem}
+.mt-exit{position:absolute;top:12px;left:12px;z-index:2;display:none;font:inherit;border-radius:10px;border:none;background:rgba(30,19,40,.65);color:#fff;padding:.4rem .8rem;opacity:.35;cursor:pointer}
+.mt-exit:hover{opacity:1}
+.mt-view.full .mt-bar{display:none}
+.mt-view.full .mt-exit{display:block}
+.mt-view.full .mt-deck{box-shadow:none}
+@media (max-width:640px){.mt-bar .mt-title{width:100%}.mt-bar .mt-hide-sm{display:none}}
+
+/* ---------- สไลด์ (ค่าเดียวกับต้นแบบ) ---------- */
+.mt-deck *{box-sizing:border-box;letter-spacing:normal}
+.mt-deck p{margin:0}
+.mt-deck{--plum:#3D2352;--plum2:#52346B;--ink:#2A1838;--muted:#5E5068;--paper:#FBF8F3;--sand:#F3EEE4;--copper:#C97B3D;--copperdk:#9A5A24;--line:#E2D9CC;
+--over:#B3412E;--soon:#C97B3D;--ok:#3E7D5A;--unk:#8A8290;--overbg:#FCEDEA;--soonbg:#FDF1E1;--okbg:#E8F4EC;--unkbg:#F0EEF2}
+.mt-deck .mt-slide{padding:128px 128px 160px;background:var(--paper);color:var(--ink);font-family:'Sarabun',Tahoma,sans-serif;flex-direction:column}
+.mt-deck .mt-slide.dark{background:var(--plum);color:#FBF8F3}
+.mt-deck h1,.mt-deck h2,.mt-deck h3{font-family:'Kanit',Tahoma,sans-serif;margin:0;font-weight:600}
+.mt-deck h1{font-size:96px;line-height:1.2}
+.mt-deck h2{font-size:64px;line-height:1.25;color:var(--plum)}
+.mt-deck h3{font-size:32px;line-height:1.3;font-weight:500}
+.mt-deck p{margin:0;font-size:24px;line-height:1.5}
+.mt-deck .eyebrow{font-family:'Kanit',Tahoma,sans-serif;font-size:24px;font-weight:500;color:var(--copperdk);letter-spacing:.04em;margin-bottom:12px}
+.mt-deck .mt-slide.dark .eyebrow{color:#E0A268}
+.mt-deck .lead{font-size:32px;color:var(--muted);margin-top:16px}
+.mt-deck .foot{position:absolute;left:128px;bottom:64px;width:1664px;display:flex;justify-content:space-between;font-size:24px;color:var(--muted)}
+.mt-deck .mt-slide.dark .foot{color:#CDBFD8}
+.mt-deck .cover-rule{width:160px;height:8px;background:var(--copper);margin:48px 0 40px}
+.mt-deck .cover-sub{font-size:44px;line-height:1.4;color:#EFE6F4}
+.mt-deck .cover-meta{font-size:32px;color:#CDBFD8;margin-top:12px}
+.mt-deck .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin-top:64px}
+.mt-deck .stat{background:#FFFDF9;border:2px solid var(--line);border-radius:24px;padding:48px 44px}
+.mt-deck .stat .lbl{font-size:32px;color:var(--muted)}
+.mt-deck .stat .num{font-family:'Kanit',Tahoma,sans-serif;font-size:96px;font-weight:600;line-height:1.15;color:var(--plum);margin-top:8px}
+.mt-deck .stat .num span{font-size:44px;font-weight:500;margin-left:12px}
+.mt-deck .stat .note{font-size:24px;color:var(--muted);margin-top:16px}
+.mt-deck .stat .up{color:var(--ok);font-weight:700}
+.mt-deck .stat.hl{background:var(--plum);border-color:var(--plum)}
+.mt-deck .stat.hl .lbl,.mt-deck .stat.hl .note{color:#E4D8EC}
+.mt-deck .stat.hl .num{color:#FBF8F3}
+.mt-deck .chart{display:flex;align-items:flex-end;gap:28px;height:600px;margin-top:40px;border-bottom:3px solid var(--line);padding:0 8px}
+.mt-deck .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.mt-deck .col .v{font-family:'Kanit',Tahoma,sans-serif;font-size:32px;font-weight:500;color:var(--plum);margin-bottom:8px}
+.mt-deck .col .bar{width:100%;background:#A995BC;border-radius:10px 10px 0 0}
+.mt-deck .col.now .bar{background:var(--copper)}
+.mt-deck .col.now .v{color:var(--copperdk);font-weight:600}
+.mt-deck .months{display:flex;gap:28px;padding:12px 8px 0}
+.mt-deck .months p{flex:1;text-align:center;font-size:24px;color:var(--muted)}
+.mt-deck .months p.now{color:var(--copperdk);font-weight:700}
+.mt-deck .chart-head{display:flex;justify-content:space-between;align-items:flex-end}
+.mt-deck .chip{font-size:24px;background:var(--sand);color:var(--ink);padding:10px 24px;border-radius:999px}
+.mt-deck .stack{display:flex;height:96px;border-radius:16px;overflow:hidden;margin-top:72px}
+.mt-deck .stack div{height:100%}
+.mt-deck .legend{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:56px}
+.mt-deck .lg{border-radius:20px;padding:36px 36px 32px;border-left:12px solid}
+.mt-deck .lg .n{font-family:'Kanit',Tahoma,sans-serif;font-size:72px;font-weight:600;line-height:1.1}
+.mt-deck .lg h3{margin-top:4px}
+.mt-deck .lg p{color:var(--muted);margin-top:8px}
+.mt-deck .lg.over{background:var(--overbg);border-color:var(--over)}
+.mt-deck .lg.over .n{color:var(--over)}
+.mt-deck .lg.soon{background:var(--soonbg);border-color:var(--soon)}
+.mt-deck .lg.soon .n{color:var(--copperdk)}
+.mt-deck .lg.ok{background:var(--okbg);border-color:var(--ok)}
+.mt-deck .lg.ok .n{color:var(--ok)}
+.mt-deck .lg.unk{background:var(--unkbg);border-color:var(--unk)}
+.mt-deck .lg.unk .n{color:#5E5866}
+.mt-deck table.jobs{width:100%;border-collapse:collapse;margin-top:28px}
+.mt-deck .jobs th{font-family:'Kanit',Tahoma,sans-serif;font-weight:500;font-size:24px;text-align:left;color:#FBF8F3;background:var(--plum);padding:10px 20px}
+.mt-deck .jobs td{font-size:24px;line-height:1.45;padding:3px 20px;border-bottom:1px solid var(--line)}
+.mt-deck .jobs tr:nth-child(odd) td{background:#FFFDF9}
+.mt-deck .jobs .r{text-align:right}
+.mt-deck .jobs tr.tot td{font-weight:700;background:var(--sand);border-bottom:none;color:var(--plum)}
+.mt-deck .two{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:56px}
+.mt-deck .panel{background:#FFFDF9;border:2px solid var(--line);border-radius:24px;padding:40px 44px}
+.mt-deck .panel .ph{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--line);padding-bottom:20px;margin-bottom:12px}
+.mt-deck .panel .ph .n{font-family:'Kanit',Tahoma,sans-serif;font-size:72px;font-weight:600;color:var(--copperdk);line-height:1}
+.mt-deck .row{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line)}
+.mt-deck .row p b{color:var(--plum)}
+.mt-deck .row .d{color:var(--muted)}
+.mt-deck .plan{display:flex;flex-direction:column;gap:24px;margin-top:56px}
+.mt-deck .pl{display:grid;grid-template-columns:300px 1fr 200px;align-items:center;gap:32px}
+.mt-deck .pl h3{color:var(--plum)}
+.mt-deck .pl .track{height:64px;background:var(--sand);border-radius:12px;overflow:hidden}
+.mt-deck .pl .fill{height:100%;background:#A995BC;border-radius:12px}
+.mt-deck .pl.over .fill{background:var(--over)}
+.mt-deck .pl.over h3{color:var(--over)}
+.mt-deck .pl .cnt{font-family:'Kanit',Tahoma,sans-serif;font-size:44px;font-weight:500;color:var(--plum);text-align:right}
+.mt-deck .pl.over .cnt{color:var(--over)}
+.mt-deck .items{display:flex;flex-direction:column;gap:28px;margin-top:64px}
+.mt-deck .it{display:flex;gap:36px;align-items:flex-start;padding:32px 40px;background:rgba(251,248,243,.08);border-radius:20px}
+.mt-deck .it .k{font-family:'Kanit',Tahoma,sans-serif;font-size:44px;font-weight:600;color:#E0A268;line-height:1.1;width:60px}
+.mt-deck .it p{font-size:32px;color:#F3ECF6}
+.mt-deck .mt-slide.dark h2{color:#FBF8F3}
+.mt-deck .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin-top:40px;border-top:2px solid var(--line);padding-top:36px}
+.mt-deck .fact .fk{font-size:24px;color:var(--muted)}
+.mt-deck .fact .fv{font-family:'Kanit',Tahoma,sans-serif;font-size:44px;font-weight:500;color:var(--plum);line-height:1.3}
+.mt-deck .logo{position:absolute;top:60px;right:128px;width:157px;height:56px;object-fit:contain}
+.mt-deck .logo-cover{width:280px;height:100px;object-fit:contain;margin-bottom:64px}
+.mt-deck .logo{position:absolute;top:60px;right:128px;width:157px;height:56px;object-fit:contain}
+.mt-deck .logo-cover{width:280px;height:100px;object-fit:contain;margin-bottom:64px}
+.mt-deck .mt-empty{font-size:32px;color:var(--muted);margin-top:64px}
+.mt-deck .row p:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;margin-right:24px}
+.mt-deck .row p.d{flex:none}
+.mt-deck .panel .more{color:var(--muted);padding-top:14px}
+.mt-deck .jobs td.place{max-width:620px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt-deck .it p[contenteditable]{flex:1;outline:none;min-height:48px}
+.mt-deck .it p[contenteditable]:empty::before{content:attr(data-ph);color:#A898B6}
+.mt-deck .it p[contenteditable]:focus{background:rgba(255,255,255,.06);border-radius:8px}
+.mt-deck .months p small{font-size:20px}
+
+/* ---------- พิมพ์ / PDF (ใช้ใน iframe ของการพิมพ์) ---------- */
+.mt-deck.mt-print{position:static}
+.mt-deck.mt-print .mt-slide{display:flex;position:relative;break-after:page;page-break-after:always}
+.mt-deck.mt-print .it p[contenteditable]:empty::before{content:''}

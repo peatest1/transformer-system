@@ -226,10 +226,13 @@
         }
         // ใกล้วาระ: ใกล้สุดก่อน / เกินวาระ: เพิ่งเกินก่อน / ทำแล้ว: ล่าสุดก่อน
         const panes = [
-            { key: 'dueSoon', title: 'ใกล้วาระ', cls: 'tr-st-soon', empty: 'ไม่มีหม้อแปลงที่ใกล้วาระ',
-              items: state.list.filter(t => t._due.status === 'dueSoon').sort((a, b) => a._due.daysLeft - b._due.daysLeft) },
-            { key: 'overdue', title: 'เกินวาระ', cls: 'tr-st-overdue', empty: 'ไม่มีหม้อแปลงที่เกินวาระ',
-              items: state.list.filter(t => t._due.status === 'overdue').sort((a, b) => b._due.daysLeft - a._due.daysLeft) },
+            // ตัวที่ยังไม่ได้แจ้งขึ้นก่อน ตัวที่แจ้งแล้ว (รอดำเนินการ) ไปท้ายรายการ
+            { key: 'dueSoon', title: 'ใกล้วาระ', cls: 'tr-st-soon', empty: 'ไม่มีหม้อแปลงที่ใกล้วาระ', notice: true,
+              items: state.list.filter(t => t._due.status === 'dueSoon')
+                  .sort((a, b) => noticePending(a) - noticePending(b) || a._due.daysLeft - b._due.daysLeft) },
+            { key: 'overdue', title: 'เกินวาระ', cls: 'tr-st-overdue', empty: 'ไม่มีหม้อแปลงที่เกินวาระ', notice: true,
+              items: state.list.filter(t => t._due.status === 'overdue')
+                  .sort((a, b) => noticePending(a) - noticePending(b) || b._due.daysLeft - a._due.daysLeft) },
             { key: 'doneThisMonth', title: 'ทำแล้วเดือนนี้', cls: 'tr-st-ok', empty: 'เดือนนี้ยังไม่มีการบำรุงรักษา', done: true,
               items: state.list.filter(t => C.isThisMonth(t.lastMaintenance)).sort((a, b) => (b.lastMaintenance || '').localeCompare(a.lastMaintenance || '')) }
         ];
@@ -241,7 +244,7 @@
             </div>
             <div class="db-panes">
                 ${panes.map(p => `<div class="db-pane ${p.key === dashTab ? 'active' : ''}" data-pane="${p.key}">
-                    <div class="db-pane-head">${p.title} <span class="db-tab-n ${p.cls}">${p.items.length}</span></div>
+                    <div class="db-pane-head">${p.title} <span class="db-tab-n ${p.cls}">${p.items.length}</span>${p.notice ? notifiedNote(p.items) : ''}</div>
                     ${miniList(p.items.slice(0, DASH_LIMIT), p.empty, p.done)}
                     ${p.items.length ? `<button type="button" class="db-more" onclick="TRUI.openRegistry('${p.key}')">
                         ดูทั้งหมด ${p.items.length.toLocaleString()} รายการ ›</button>` : ''}
@@ -254,6 +257,13 @@
     // ---- งานที่ต้องติดตาม: (1) ทำเสร็จแล้วแต่ยังไม่ออกใบปะหน้า (2) แจ้งวาระแล้วแต่ยังไม่ได้ทำ ----
     // ใช้ข้อมูลทะเบียนที่โหลดไว้แล้ว — ไม่อ่าน Firestore เพิ่ม
     const COVER_WINDOW_DAYS = 90;
+    // แจ้งวาระแล้ว และยังรอดำเนินการ (ยังไม่ได้บำรุงรักษาหลังวันแจ้ง / สถานะการติดต่อยังไม่จบ)
+    function noticePending(t) {
+        if (!t.noticeSentAt || (t._due && t._due.status === 'inactive')) return false;
+        if (t.lastMaintenance && t.lastMaintenance >= t.noticeSentAt) return false;
+        const c = contactOf(t);
+        return !!c && !['ไม่ประสงค์ดำเนินการ', 'ยกเลิกการใช้งาน', 'บำรุงรักษาแล้วเสร็จ'].includes(c.v);
+    }
     function followLists(list) {
         const today = C.todayISO();
         const cover = list.filter(t => t.lastRecordId && t.lastMaintenance &&
@@ -261,10 +271,7 @@
                 !(t.completionLetterAt && t.completionLetterAt >= t.lastMaintenance))
             .sort((a, b) => (a.lastMaintenance || '').localeCompare(b.lastMaintenance || ''));
         // แจ้งวาระแล้ว รอดำเนินการ: ไม่นับถ้าสถานะการติดต่อบอกว่าจบเรื่องแล้ว (ยังไม่ได้แจ้ง/ไม่ประสงค์/ยกเลิก/เสร็จแล้ว)
-        const closed = t => { const c = contactOf(t);
-            return !c || ['ไม่ประสงค์ดำเนินการ', 'ยกเลิกการใช้งาน', 'บำรุงรักษาแล้วเสร็จ'].includes(c.v); };
-        const notice = list.filter(t => t.noticeSentAt && t._due.status !== 'inactive' && !closed(t) &&
-                (!t.lastMaintenance || t.lastMaintenance < t.noticeSentAt))
+        const notice = list.filter(noticePending)
             .sort((a, b) => (a.noticeSentAt || '').localeCompare(b.noticeSentAt || ''));
         return { cover, notice, today };
     }
@@ -325,13 +332,17 @@
         document.querySelectorAll('#tr-dashboard .db-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === key));
     }
 
+    function notifiedNote(items) {
+        const sent = items.filter(noticePending).length;
+        return sent ? `<span class="db-head-sub">ยังไม่แจ้ง ${(items.length - sent).toLocaleString()} · แจ้งแล้ว ${sent.toLocaleString()}</span>` : '';
+    }
     function miniList(items, emptyText, showDone) {
         if (!items.length) return `<p class="db-empty">${emptyText}</p>`;
         return '<ul class="tr-mini">' + items.map(t => `
             <li onclick="TRUI.openDetail('${esc(t.id)}')">
                 <div class="tr-mini-main">
                     <strong>${esc(t.name || t.location || 'ไม่ระบุชื่อ')}</strong>
-                    <span>PEA ${esc(t.peaNo || '—')}${t.kva ? ' · ' + esc(t.kva) + ' kVA' : ''}${t.location && t.location !== t.name ? ' · ' + esc(t.location) : ''}</span>
+                    <span>${!showDone && noticePending(t) ? `<em class="db-sent">แจ้งแล้ว ${thDate(t.noticeSentAt)}</em>` : ''}PEA ${esc(t.peaNo || '—')}${t.kva ? ' · ' + esc(t.kva) + ' kVA' : ''}${t.location && t.location !== t.name ? ' · ' + esc(t.location) : ''}</span>
                 </div>
                 <div class="tr-pill ${showDone ? 'tr-st-ok' : STATUS[t._due.status].cls}">
                     ${showDone ? thDate(t.lastMaintenance) : esc(dueText(t._due))}

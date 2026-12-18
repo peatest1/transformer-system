@@ -487,3 +487,7 @@ html, body { overscroll-behavior: none; }
 .db-head-act h3 { margin: 0; }
 .db-present { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; flex: none; }
 .db-present .ic { width: 1.05em; height: 1.05em; }
+
+/* ใกล้วาระ/เกินวาระ: บอกว่าแจ้งวาระแล้ว */
+.db-head-sub { font-family: var(--font-body, 'Sarabun', sans-serif); font-size: .78rem; font-weight: 500; color: #7A6E86; margin-left: .5rem; }
+.db-sent { font-style: normal; font-weight: 600; font-size: .72rem; color: #2F5C8A; background: #E6EEF8; border-radius: 6px; padding: .05rem .4rem; margin-right: .4rem; white-space: nowrap; }

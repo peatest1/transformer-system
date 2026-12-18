@@ -357,11 +357,13 @@
                     <div class="lt-cust-list"></div>
                 </div>
                 <div class="tr-modal-foot">
+                    <label class="lt-cust-merge"><input type="checkbox" checked> รวมเจ้าของเดียวกัน (คนละ CA) เป็นฉบับเดียว</label>
                     <button type="button" class="tr-btn tr-btn-primary lt-cust-go" onclick="TRLetters.custGo()">ออกหนังสือ</button>
                     <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('lt-cust-modal')">ยกเลิก</button>
                 </div></div>`;
             m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
             m.querySelector('.lt-cust-search').addEventListener('input', e => { custState.query = e.target.value.trim().toLowerCase(); renderCustList(); });
+            m.querySelector('.lt-cust-merge input').addEventListener('change', updateCustCount);
             m.querySelector('.lt-cust-list').addEventListener('change', e => {
                 const el = e.target;
                 if (!el || el.type !== 'checkbox') return;
@@ -372,7 +374,7 @@
         }
         m.querySelector('.lt-cust-search').value = '';
         m.querySelector('.lt-cust-note').textContent =
-            `หนังสือ 1 ฉบับต่อผู้ใช้ไฟ 1 ราย (CA เดียวกันรวมทุกลูกในฉบับเดียว) · จากรายการที่แสดงอยู่ ${groups.length.toLocaleString()} ราย / ${items.length.toLocaleString()} ลูก`;
+            `หนังสือ 1 ฉบับต่อผู้ใช้ไฟ 1 ราย (CA เดียวกันรวมทุกลูก · ชื่อเดียวกันคนละ CA รวมได้ด้วยช่องติ๊กด้านล่าง) · จากรายการที่แสดงอยู่ ${groups.length.toLocaleString()} ราย / ${items.length.toLocaleString()} ลูก`;
         renderCustList();
         document.querySelectorAll('.tr-modal.show').forEach(x => x.classList.remove('show'));
         m.classList.add('show');
@@ -394,16 +396,36 @@
             (shown.length > LIMIT ? `<p class="tr-muted">แสดง ${LIMIT} จาก ${shown.length} ราย — พิมพ์ค้นหาเพื่อหาเพิ่ม</p>` : '') +
             (shown.length ? '' : '<p class="tr-empty-sm">ไม่พบผู้ใช้ไฟที่ค้นหา</p>');
     }
+    // รายที่เลือก → หนังสือแต่ละฉบับ: ติ๊ก "รวมเจ้าของเดียวกัน" แล้ว CA ต่างกันแต่ชื่อผู้ใช้ไฟเดียวกันจะอยู่ฉบับเดียว
+    function custLetters() {
+        if (!custState) return [];
+        const chosen = custState.groups.filter(g => custState.picked.has(g.key));
+        const mergeEl = document.querySelector('#lt-cust-modal .lt-cust-merge input');
+        if (!(mergeEl && mergeEl.checked)) return chosen.map(g => g.trs);
+        const map = new Map();
+        chosen.forEach(g => {
+            const nk = nameKey(g.trs[0]);
+            const k = nk.length >= 4 ? 'N:' + nk : g.key;
+            if (!map.has(k)) map.set(k, []);
+            map.get(k).push(...g.trs);
+        });
+        return Array.from(map.values());
+    }
     function updateCustCount() {
         const n = custState ? custState.picked.size : 0;
+        const letters = custLetters().length;
         const b = document.querySelector('#lt-cust-modal .lt-cust-go');
-        if (b) { b.textContent = n ? `ออกหนังสือ ${n} ฉบับ` : 'เลือกผู้ใช้ไฟอย่างน้อย 1 ราย'; b.disabled = !n; }
+        if (b) {
+            b.textContent = !n ? 'เลือกผู้ใช้ไฟอย่างน้อย 1 ราย'
+                : `ออกหนังสือ ${letters} ฉบับ` + (letters < n ? ` (รวม ${n} CA)` : '');
+            b.disabled = !n;
+        }
     }
     async function custGo() {
         if (!custState || !custState.picked.size) return;
-        const chosen = custState.groups.filter(g => custState.picked.has(g.key));
+        const groups = custLetters();
         TRUI.closeModal('lt-cust-modal');
-        await startNotice(settings => chosen.map(g => buildNoticeLetter(g.trs, settings, new Set(g.trs.map(x => x.id)))), chosen.length > 1);
+        await startNotice(settings => groups.map(trs => buildNoticeLetter(trs, settings, new Set(trs.map(x => x.id)))), groups.length > 1);
     }
 
     // =================================================================

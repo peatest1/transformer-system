@@ -268,7 +268,9 @@
         const today = C.todayISO();
         const cover = list.filter(t => t.lastRecordId && t.lastMaintenance &&
                 C.daysBetween(t.lastMaintenance, today) <= COVER_WINDOW_DAYS &&
-                !(t.completionLetterAt && t.completionLetterAt >= t.lastMaintenance))
+                !(t.completionLetterAt && t.completionLetterAt >= t.lastMaintenance) &&
+                !isWarranty(t) &&                       // อยู่ในประกัน = บำรุงรักษาฟรี ไม่มีค่าใช้จ่ายให้แจ้ง
+                !['ไม่ประสงค์ดำเนินการ', 'ยกเลิกการใช้งาน'].includes((contactOf(t) || {}).v))
             .sort((a, b) => (a.lastMaintenance || '').localeCompare(b.lastMaintenance || ''));
         // แจ้งวาระแล้ว รอดำเนินการ: ไม่นับถ้าสถานะการติดต่อบอกว่าจบเรื่องแล้ว (ยังไม่ได้แจ้ง/ไม่ประสงค์/ยกเลิก/เสร็จแล้ว)
         const notice = list.filter(noticePending)

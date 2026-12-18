@@ -720,6 +720,7 @@
         if (typeof window.buildRecordPrintHTML !== 'function' || typeof window.loadHistoryRecord !== 'function') return '';
         try {
             await window.loadHistoryRecord(rec.id, { skipNavigate: true });
+            if (window.TRPhotos) await TRPhotos.ensure();
             return window.buildRecordPrintHTML();
         } catch (e) {
             console.error('สร้างแบบฟอร์มบันทึกผลไม่สำเร็จ:', e);

@@ -99,6 +99,7 @@ function clearAllForm() {
         if (signNameInput) signNameInput.value = currentUser.name;
         if (signPosInput) signPosInput.value = currentUser.position;
     }
+    if (window.TRPhotos) TRPhotos.fromInput();
 }
 
 function showHistory() {
@@ -517,6 +518,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const saved = await settleWrite(db.collection(HISTORY_COLLECTION).doc(String(record.id)).set(record));
         if (saved === 'queued' && window.TRUI && TRUI.toast) TRUI.toast('ออฟไลน์อยู่ — บันทึกไว้ในเครื่องแล้ว จะส่งขึ้นระบบเองเมื่อมีสัญญาณ');
         invalidateHistoryCache();
+        if (window.TRPhotos) TRPhotos.afterSave(record);
         // อัปเดตวันบำรุงรักษาล่าสุด/วาระถัดไปในทะเบียนหม้อแปลง (transformers-ui.js)
         if (typeof window.trOnMaintenanceSaved === 'function') window.trOnMaintenanceSaved(record);
     } catch (e) {
@@ -553,6 +555,10 @@ async function loadHistoryRecord(id, options = {}) {
         if (typeof window.restoreCostState === 'function') {
             window.restoreCostState(record.data);
         }
+        // รูปถ่ายประกอบ (photos.js): บันทึกเก่าที่ไม่มีช่องนี้ต้องล้างค่าค้างจากฟอร์มก่อนหน้า
+        const photosEl = document.getElementById('photos-json');
+        if (photosEl && !('photos-json' in record.data)) photosEl.value = '';
+        if (window.TRPhotos) TRPhotos.fromInput();
         const modal = document.getElementById('history-modal');
         if (modal) {
             modal.classList.remove('show');
@@ -577,6 +583,7 @@ async function loadHistoryRecord(id, options = {}) {
         if(confirm('ต้องการลบประวัตินี้ใช่หรือไม่?')) {
             try {
                 if (!db) throw new Error('Firestore ยังไม่พร้อมใช้งาน');
+                if (window.TRPhotos) await TRPhotos.onRecordDeleted(id);
                 await settleWrite(db.collection(HISTORY_COLLECTION).doc(String(id)).delete());
                 invalidateHistoryCache();
                 renderHistory();
@@ -591,6 +598,7 @@ async function loadHistoryRecord(id, options = {}) {
     // (ไม่บันทึกซ้ำ ไม่เปลี่ยนสถานะ ไม่มีใบปะหน้า — ใบปะหน้าใช้ปุ่ม "พิมพ์ใบปะหน้าค่าใช้จ่าย")
     async function printHistoryRecord(id) {
         await loadHistoryRecord(id, { skipNavigate: true });
+        if (window.TRPhotos) await TRPhotos.ensure();
         const html = buildRecordPrintHTML();
         currentEditingRecordId = null;
         clearAllForm();
@@ -1226,6 +1234,7 @@ async function loadHistoryRecord(id, options = {}) {
                 </div>
             </div>
 
+            ${window.TRPhotos ? TRPhotos.printHtml(logoBase64) : ''}
             ${buildCostPage()}
         `;
         return printHTML;

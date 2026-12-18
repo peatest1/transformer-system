@@ -1204,9 +1204,27 @@
         }
     }
 
-    function printLetters() {
+    // ฟอนต์ TH SarabunPSK (ปกติ/หนา) ต้องโหลดเสร็จก่อนพิมพ์ — ถ้ายังไม่เสร็จ เบราว์เซอร์จะใช้ฟอนต์อื่นที่กว้างกว่า
+    // ทำให้แบบฟอร์มกว้างเกินหน้า แล้ว Chrome ย่อทั้งเอกสารให้เล็กลง (เจอตอนพิมพ์ครั้งแรก)
+    const PRINT_FONTS = ['16pt "TH SarabunPSK Web"', 'bold 16pt "TH SarabunPSK Web"'];
+    function printFontsReady() {
+        try { return !document.fonts || PRINT_FONTS.every(f => document.fonts.check(f)); } catch (e) { return true; }
+    }
+    function loadPrintFonts() {
+        if (!document.fonts || !document.fonts.load) return Promise.resolve();
+        return Promise.all(PRINT_FONTS.map(f => document.fonts.load(f, 'กขค 0123'))).catch(() => {});
+    }
+    // โหลดไว้ล่วงหน้าตั้งแต่เปิดแอป (ไฟล์อยู่ในเครื่อง/แคชอยู่แล้ว ใช้เวลาไม่นาน)
+    if (document.readyState === 'complete') setTimeout(loadPrintFonts, 1500);
+    else window.addEventListener('load', () => setTimeout(loadPrintFonts, 1500));
+
+    async function printLetters() {
         if (st.type === 'notice' && !st.letters.some(L => L.rows.some(r => r.checked))) {
             alert('ยังไม่ได้เลือกหม้อแปลงในหนังสือ'); return;
+        }
+        if (!printFontsReady()) {
+            if (window.TRUI) TRUI.toast('กำลังเตรียมฟอนต์สำหรับพิมพ์...');
+            await Promise.race([loadPrintFonts(), new Promise(r => setTimeout(r, 3000))]);
         }
         rememberSettings();
         // หนังสือแจ้งค่าใช้จ่าย: ใส่แบบฟอร์มบันทึกผลลง #print-container (แสดงเฉพาะตอนพิมพ์ ต่อจากหนังสือ)

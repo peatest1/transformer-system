@@ -495,3 +495,16 @@ html, body { overscroll-behavior: none; }
 /* ปุ่มท้ายหน้าต่าง (ยืนยัน/ยกเลิก) ติดขอบล่างจอเสมอ ไม่ต้องเลื่อนลงไปหา */
 .tr-modal-foot { position: sticky; bottom: -1rem; z-index: 3; background: #fff; border-radius: 0 0 16px 16px;
     box-shadow: 0 -6px 16px rgba(36,27,46,0.08); padding-bottom: max(0.9rem, env(safe-area-inset-bottom)); }
+
+/* พื้นที่เก็บข้อมูล */
+.st-storage-box { max-width: 520px; }
+.st-storage-wait { text-align: center; padding: 1.5rem 0; color: #6b6275; }
+.st-storage-sum strong { font-size: 1.8rem; color: #3D2352; }
+.st-storage-sum span { color: #6b6275; margin-left: .35rem; }
+.st-storage-bar { height: 10px; background: #efe9f3; border-radius: 99px; overflow: hidden; margin: .5rem 0 1rem; }
+.st-storage-bar i { display: block; height: 100%; background: linear-gradient(90deg, #6b3fa0, #c9a227); border-radius: 99px; }
+.st-storage-tbl { width: 100%; border-collapse: collapse; margin-bottom: .8rem; }
+.st-storage-tbl th, .st-storage-tbl td { padding: .45rem .3rem; border-bottom: 1px solid #eee7f1; text-align: left; }
+.st-storage-tbl th:not(:first-child), .st-storage-tbl td:not(:first-child) { text-align: right; }
+.st-storage-tbl th { font-weight: 600; color: #6b6275; font-size: .9em; }
+.st-storage-note { font-size: .92em; line-height: 1.55; margin: .4rem 0; }

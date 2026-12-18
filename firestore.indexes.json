@@ -1,0 +1,7 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "transformer_history", "fieldPath": "data", "indexes": [] },
+    { "collectionGroup": "transformers", "fieldPath": "specs", "indexes": [] }
+  ]
+}

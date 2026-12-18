@@ -966,10 +966,12 @@
 
     // ---- ส่งออกประวัติการบำรุงรักษาทั้งหมด (ใช้สำรองข้อมูล) ----
     // ชีต 1: สรุปอ่านง่าย / ชีต 2: รายการค่าใช้จ่าย / ชีต 3: ข้อมูลดิบทุกช่องในฟอร์ม (ไว้กู้คืน)
-    async function exportHistoryExcel() {
+    // subset: ส่งออกเฉพาะรายการที่ให้มา (ใช้ตอนย้ายประวัติเก่าออก) · คืนค่า true เมื่อดาวน์โหลดสำเร็จ
+    async function exportHistoryExcel(subset, fileName) {
+        if (!Array.isArray(subset)) { subset = null; fileName = null; }   // เรียกจากปุ่ม (onclick) ไม่มีพารามิเตอร์
         try {
             toast('กำลังเตรียมไฟล์ประวัติ...');
-            const [recs, XLSX] = await Promise.all([HistoryStore.all({ maxAge: 0 }), loadSheetJS()]);
+            const [recs, XLSX] = await Promise.all([subset || HistoryStore.all({ maxAge: 0 }), loadSheetJS()]);
             await loadTransformers().catch(() => {});
             if (!recs.length) { alert('ยังไม่มีประวัติการบำรุงรักษา'); return; }
             const sorted = recs.slice().sort((a, b) => (recordDate(a) || '').localeCompare(recordDate(b) || ''));
@@ -1016,11 +1018,13 @@
             XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), 'สรุปประวัติ');
             XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(costs.length ? costs : [{ 'รายการ': 'ไม่มีรายการค่าใช้จ่าย' }]), 'รายการค่าใช้จ่าย');
             XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(raw), 'ข้อมูลดิบ');
-            downloadWorkbook(XLSX, wb, `ประวัติบำรุงรักษา_${C.todayISO()}.xlsx`);
+            downloadWorkbook(XLSX, wb, fileName || `ประวัติบำรุงรักษา_${C.todayISO()}.xlsx`);
             toast(`ส่งออกประวัติ ${recs.length.toLocaleString()} รายการแล้ว`);
+            return true;
         } catch (e) {
             console.error(e);
             alert('ส่งออกประวัติไม่สำเร็จ: ' + e.message);
+            return false;
         }
     }
 

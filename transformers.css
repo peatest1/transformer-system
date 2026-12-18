@@ -508,3 +508,11 @@ html, body { overscroll-behavior: none; }
 .st-storage-tbl th:not(:first-child), .st-storage-tbl td:not(:first-child) { text-align: right; }
 .st-storage-tbl th { font-weight: 600; color: #6b6275; font-size: .9em; }
 .st-storage-note { font-size: .92em; line-height: 1.55; margin: .4rem 0; }
+.st-storage-exempt { display: flex; gap: .5rem; align-items: flex-start; font-size: .92em; margin: .6rem 0 .2rem; cursor: pointer; }
+.st-storage-exempt input { margin-top: .3em; }
+.st-archive { margin-top: 1rem; padding-top: .9rem; border-top: 1px dashed #e3d9ea; }
+.st-archive h4 { margin: 0 0 .3rem; color: #3D2352; font-size: 1.05rem; }
+.st-archive p { font-size: .9em; margin: 0 0 .6rem; line-height: 1.5; }
+.st-archive-row { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; margin-bottom: .6rem; }
+.st-archive-row select { padding: .3rem .5rem; border-radius: 8px; border: 1px solid #d9cfe2; font: inherit; }
+.st-archive-count { color: #6b6275; font-size: .92em; }

@@ -1267,6 +1267,7 @@
         // ใช้โดย letters.js
         load: loadTransformers, find: findById, data: () => state.list, save: saveTransformer, visible: filtered,
         getConfig, setConfig, contactOf, isWarranty, toast, followLists,
+        backLabel: () => prevPage === 'registry-page' ? 'หน้าทะเบียน' : 'หน้าแรก',
         back: () => {
             if (prevPage === 'registry-page') openRegistry();
             else if (typeof window.showHomePage === 'function') window.showHomePage(); else showPage('home-page');

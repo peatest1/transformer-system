@@ -1221,9 +1221,34 @@
         // เรียก window.print() ทันทีในจังหวะกดปุ่ม (iOS จะหน่วงหน้าต่างพิมพ์ถ้ามี await คั่น)
         try { window.print(); } catch (e) { alert('เปิดหน้าต่างพิมพ์ไม่สำเร็จ'); }
         logIssued();
+        // ปิดหน้าต่างพิมพ์แล้ว: ถามว่าจะกลับหน้าก่อนหน้า หรืออยู่ต่อ (เผื่อกดยกเลิก/ต้องพิมพ์ซ้ำ)
+        let shown = false;
+        const ask = () => { if (shown) return; shown = true; window.removeEventListener('afterprint', ask); showDoneBar(); };
+        window.addEventListener('afterprint', ask);
+        setTimeout(ask, 1500);
+    }
+    function showDoneBar() {
+        const page = $('letter-page');
+        if (!page || page.style.display === 'none') return;
+        let bar = $('lt-done-bar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'lt-done-bar';
+            bar.setAttribute('role', 'status');
+            document.body.appendChild(bar);
+        }
+        const back = (window.TRUI && TRUI.backLabel) ? TRUI.backLabel() : 'หน้าก่อนหน้า';
+        bar.innerHTML = `<span>พิมพ์เรียบร้อยแล้ว?</span>
+            <button type="button" class="lt-done-go">เสร็จแล้ว กลับ${esc(back)}</button>
+            <button type="button" class="lt-done-stay">อยู่หน้านี้ต่อ</button>`;
+        const hide = () => bar.classList.remove('show');
+        bar.querySelector('.lt-done-go').onclick = () => { hide(); close(); };
+        bar.querySelector('.lt-done-stay').onclick = hide;
+        bar.classList.add('show');
     }
 
     function close() {
+        const bar = $('lt-done-bar'); if (bar) bar.classList.remove('show');
         if (window.TRUI) TRUI.back();
     }
 

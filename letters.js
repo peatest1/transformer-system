@@ -1235,6 +1235,14 @@
             pc.classList.toggle('lt-after', !!attach);      // ขึ้นหน้าใหม่ก่อนแบบฟอร์มแนบท้าย
             const clear = () => { pc.innerHTML = ''; pc.classList.remove('lt-after'); window.removeEventListener('afterprint', clear); };
             window.addEventListener('afterprint', clear);
+            // รูปในแบบฟอร์มแนบ (โลโก้หัวฟอร์ม) เพิ่งใส่ลงหน้า ต้องรอให้โหลด/ถอดรหัสเสร็จก่อน ไม่งั้นพิมพ์ครั้งแรกโลโก้หาย
+            const imgs = Array.from(pc.querySelectorAll('img'));
+            if (imgs.length) {
+                await Promise.race([
+                    Promise.all(imgs.map(im => (im.decode ? im.decode() : Promise.resolve()).catch(() => {}))),
+                    new Promise(r => setTimeout(r, 3000))
+                ]);
+            }
         }
         // เรียก window.print() ทันทีในจังหวะกดปุ่ม (iOS จะหน่วงหน้าต่างพิมพ์ถ้ามี await คั่น)
         try { window.print(); } catch (e) { alert('เปิดหน้าต่างพิมพ์ไม่สำเร็จ'); }

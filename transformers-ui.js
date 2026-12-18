@@ -613,6 +613,16 @@
         if (fd.get('reviewed')) { t.needsReview = false; t.reviewReasons = []; t.reviewedAt = Date.now(); }
         const pea = C.normalizePea(t.peaNo);
         if (t.peaNo && pea) t.peaNo = pea;
+        // เติมข้อมูลที่ขาดแล้ว → เอาเหตุผล "ต้องตรวจสอบ" ข้อนั้นออกเอง (ไม่ต้องติ๊ก "ตรวจสอบข้อมูลแล้ว")
+        if (t.needsReview && Array.isArray(t.reviewReasons)) {
+            const fixed = r =>
+                (/kVA/.test(r) && Number(t.kva) > 0) ||
+                (r === 'ไม่มีเลข PEA' && !!t.peaNo) ||
+                (r === 'เลข PEA รูปแบบไม่ปกติ' && /^\d{2}-\d{6}$/.test(t.peaNo || '')) ||
+                (/ไม่มีข้อมูลวันที่/.test(r) && !!(t.lastMaintenance || t.installDate || t.installYear));
+            t.reviewReasons = t.reviewReasons.filter(r => !fixed(r));
+            if (!t.reviewReasons.length) { t.needsReview = false; t.reviewedAt = Date.now(); }
+        }
         if (isNew) {
             if (!t.peaNo) { alert('กรุณากรอกเลข PEA หม้อแปลง'); return; }
             if (findById(t.peaNo)) { alert('มีหม้อแปลงเลข PEA นี้อยู่แล้ว'); return; }

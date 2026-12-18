@@ -726,9 +726,11 @@
             <div class="lt-head">
                 ${c.printLogo ? '<img class="lt-logo" src="pea-logo.png" alt="">'
                     : '<div class="lt-logo-space"><span>พื้นที่หัวกระดาษ<br>(ไม่พิมพ์)</span></div>'}
+            </div>
+            <div class="lt-norow">
+                <div class="lt-no">ที่ ${t(c.prefix)}${c.no ? t(c.no) : '<span class="lt-blank"></span>'}</div>
                 <div class="lt-office">${c.printOffice ? lines(c.office).map(t).join('<br>') : ''}</div>
             </div>
-            <div class="lt-no">ที่ ${t(c.prefix)}${c.no ? t(c.no) : '<span class="lt-blank"></span>'}</div>
             <div class="lt-date">${t(fullDate(c.date))}</div>`;
     }
     function metaHtml(x, to) {

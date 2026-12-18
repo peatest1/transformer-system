@@ -260,7 +260,10 @@
                 C.daysBetween(t.lastMaintenance, today) <= COVER_WINDOW_DAYS &&
                 !(t.completionLetterAt && t.completionLetterAt >= t.lastMaintenance))
             .sort((a, b) => (a.lastMaintenance || '').localeCompare(b.lastMaintenance || ''));
-        const notice = list.filter(t => t.noticeSentAt && t._due.status !== 'inactive' &&
+        // แจ้งวาระแล้ว รอดำเนินการ: ไม่นับถ้าสถานะการติดต่อบอกว่าจบเรื่องแล้ว (ยังไม่ได้แจ้ง/ไม่ประสงค์/ยกเลิก/เสร็จแล้ว)
+        const closed = t => { const c = contactOf(t);
+            return !c || ['ไม่ประสงค์ดำเนินการ', 'ยกเลิกการใช้งาน', 'บำรุงรักษาแล้วเสร็จ'].includes(c.v); };
+        const notice = list.filter(t => t.noticeSentAt && t._due.status !== 'inactive' && !closed(t) &&
                 (!t.lastMaintenance || t.lastMaintenance < t.noticeSentAt))
             .sort((a, b) => (a.noticeSentAt || '').localeCompare(b.noticeSentAt || ''));
         return { cover, notice, today };
@@ -594,6 +597,8 @@
         t.group = fd.get('group');
         t.active = !!fd.get('active');
         t.warranty = !!fd.get('warranty') || t.customerStatus === FREE;
+        // เปลี่ยนสถานะกลับเป็น "ยังไม่ได้แจ้ง" = ยกเลิกการแจ้งวาระ → เอาออกจาก "แจ้งวาระแล้ว รอดำเนินการ"
+        if (!isNew && !t.customerStatus && t.noticeSentAt) { t.noticeSentAt = null; t.noticeNo = null; }
         if (fd.get('reviewed')) { t.needsReview = false; t.reviewReasons = []; t.reviewedAt = Date.now(); }
         const pea = C.normalizePea(t.peaNo);
         if (t.peaNo && pea) t.peaNo = pea;

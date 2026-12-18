@@ -173,3 +173,16 @@
 .lt-text-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .lt-text-btns .tr-btn { justify-content: center; }
 .lt-link { align-self: flex-start; background: none; border: 0; padding: 0; font-family: inherit; font-size: 0.8rem; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
+
+/* ---------- หัวหนังสือ: เว้นที่ให้ตราหัวกระดาษ (กระดาษพิมพ์ตราไว้แล้ว: ตราสูงถึง ~4.4 ซม.)
+   แถว "ที่ …" กับที่อยู่ส่วนราชการอยู่บรรทัดเดียวกัน เริ่มที่ ~4.7 ซม. จากขอบบนกระดาษ ---------- */
+.lt-head { display: block; height: 146px; }            /* จอ: ขอบบน 38px + 146px ≈ 4.9 ซม. */
+.lt-head .lt-logo-space { height: 100%; }
+.lt-head .lt-logo { width: auto; height: 100%; }
+.lt-norow { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.lt-norow .lt-no { margin-top: 0; white-space: nowrap; }
+.lt-norow .lt-office { padding-bottom: 0; white-space: nowrap; }
+@media print {
+    .lt-head { height: 135px; }                          /* พิมพ์: ขอบ 8 มม. + 18px + 135px ≈ 4.9 ซม. */
+    .lt-head .lt-logo-space { height: 100% !important; }
+}

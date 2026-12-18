@@ -199,13 +199,12 @@
 .lt-cust-merge input { width: auto; }
 @media (max-width: 640px) { .lt-cust-merge { grid-column: 1 / -1; } }
 
-/* แถบถามหลังพิมพ์หนังสือ */
-#lt-done-bar { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translate(-50%, 160%); z-index: 9000;
-    display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px);
-    background: #2A1838; color: #FBF8F3; border-radius: 14px; padding: .7rem .9rem; box-shadow: 0 12px 30px rgba(0,0,0,.3);
-    font-family: 'Sarabun', sans-serif; transition: transform .25s ease; }
-#lt-done-bar.show { transform: translate(-50%, 0); }
-#lt-done-bar button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: .45rem .9rem; cursor: pointer; }
-#lt-done-bar .lt-done-go { background: #C97B3D; color: #1E1328; }
-#lt-done-bar .lt-done-stay { background: rgba(255,255,255,.12); color: #FBF8F3; }
-@media print { #lt-done-bar { display: none !important; } }
+/* ป๊อปอัพถามหลังพิมพ์หนังสือ */
+#lt-done-modal.show { align-items: center; }
+.lt-done-box { max-width: 420px; margin: auto; text-align: center; }
+.lt-done-body { padding: 1.6rem 1.4rem 1rem; }
+.lt-done-body h3 { margin: .7rem 0 .4rem; font-family: var(--font-display, 'Kanit', sans-serif); color: var(--primary-color, #3D2352); font-size: 1.15rem; }
+.lt-done-body p { margin: 0; color: #6E6478; font-size: .9rem; line-height: 1.5; }
+.lt-done-ic { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #F3EEE4; color: #9A5A24; }
+.lt-done-foot { justify-content: center; position: static; box-shadow: none; }
+@media print { #lt-done-modal { display: none !important; } }

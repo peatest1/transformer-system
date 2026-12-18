@@ -1227,28 +1227,40 @@
         window.addEventListener('afterprint', ask);
         setTimeout(ask, 1500);
     }
+    // หลังปิดหน้าต่างพิมพ์: ป๊อปอัพกลางจอ ถามว่าจะกลับหน้าก่อนหน้า หรืออยู่หน้านี้ต่อ
     function showDoneBar() {
         const page = $('letter-page');
         if (!page || page.style.display === 'none') return;
-        let bar = $('lt-done-bar');
-        if (!bar) {
-            bar = document.createElement('div');
-            bar.id = 'lt-done-bar';
-            bar.setAttribute('role', 'status');
-            document.body.appendChild(bar);
+        let m = $('lt-done-modal');
+        if (!m) {
+            m = document.createElement('div');
+            m.id = 'lt-done-modal';
+            m.className = 'tr-modal';
+            m.setAttribute('role', 'dialog');
+            m.setAttribute('aria-modal', 'true');
+            m.innerHTML = `<div class="tr-modal-box lt-done-box">
+                <div class="tr-modal-body lt-done-body">
+                    <div class="lt-done-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg></div>
+                    <h3>พิมพ์หนังสือเรียบร้อยแล้วหรือยัง?</h3>
+                    <p>ระบบบันทึกว่าออกหนังสือแล้ว ถ้ายังพิมพ์ไม่สำเร็จ กด "อยู่หน้านี้ต่อ" แล้วพิมพ์ใหม่ได้</p>
+                </div>
+                <div class="tr-modal-foot lt-done-foot">
+                    <button type="button" class="tr-btn tr-btn-ghost lt-done-stay">อยู่หน้านี้ต่อ</button>
+                    <button type="button" class="tr-btn tr-btn-primary lt-done-go"></button>
+                </div></div>`;
+            m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
+            m.querySelector('.lt-done-stay').onclick = () => m.classList.remove('show');
+            m.querySelector('.lt-done-go').onclick = () => { m.classList.remove('show'); close(); };
+            document.body.appendChild(m);
         }
         const back = (window.TRUI && TRUI.backLabel) ? TRUI.backLabel() : 'หน้าก่อนหน้า';
-        bar.innerHTML = `<span>พิมพ์เรียบร้อยแล้ว?</span>
-            <button type="button" class="lt-done-go">เสร็จแล้ว กลับ${esc(back)}</button>
-            <button type="button" class="lt-done-stay">อยู่หน้านี้ต่อ</button>`;
-        const hide = () => bar.classList.remove('show');
-        bar.querySelector('.lt-done-go').onclick = () => { hide(); close(); };
-        bar.querySelector('.lt-done-stay').onclick = hide;
-        bar.classList.add('show');
+        m.querySelector('.lt-done-go').textContent = 'เสร็จแล้ว กลับ' + back;
+        m.classList.add('show');
+        setTimeout(() => m.querySelector('.lt-done-go').focus(), 50);
     }
 
     function close() {
-        const bar = $('lt-done-bar'); if (bar) bar.classList.remove('show');
+        const m = $('lt-done-modal'); if (m) m.classList.remove('show');
         if (window.TRUI) TRUI.back();
     }
 

@@ -2,7 +2,7 @@
 // cache "app shell" (ไฟล์หน้าตา/สคริปต์) เพื่อให้เปิดแอปได้เร็วและใช้งานต่อได้แม้เน็ตหลุดชั่วคราว
 // *ไม่* cache ข้อมูล Firestore — ข้อมูลจริงยังต้องออนไลน์เสมอเพื่อความถูกต้อง/sync ข้ามอุปกรณ์
 
-const CACHE_NAME = 'pea-maintenance-shell-v28';
+const CACHE_NAME = 'pea-maintenance-shell-v29';
 const APP_SHELL = [
   './',
   './index.html',
@@ -62,8 +62,10 @@ self.addEventListener('fetch', (event) => {
   const cdn = CDN_HOSTS.some((h) => req.url.startsWith(h));
 
   // เน็ตก่อน (ได้เวอร์ชันล่าสุดทันทีที่อัปเดตแอป) — ถ้าออฟไลน์ค่อยใช้ของที่เก็บไว้
+  // ไฟล์ของแอปเอง: ถามเซิร์ฟเวอร์ทุกครั้ง (ไม่ใช้ไฟล์เก่าใน cache ของเบราว์เซอร์ — กันได้ JS ใหม่แต่ CSS เก่า)
+  const own = new URL(req.url).origin === self.location.origin;
   event.respondWith(
-    fetch(req).then((networkRes) => {
+    fetch(own ? new Request(req, { cache: 'no-cache' }) : req).then((networkRes) => {
       if (networkRes && ((networkRes.status === 200 && networkRes.type === 'basic') ||
           (cdn && (networkRes.ok || networkRes.type === 'opaque')))) {
         const resClone = networkRes.clone();

@@ -532,3 +532,6 @@ html.is-admin .member-only { display: none !important; }
 .role-who strong em { font-style: normal; font-weight: 400; color: #8a8191; }
 .role-who span { font-size: .82rem; color: #8a8191; overflow-wrap: anywhere; }
 .role-row select { font: inherit; padding: .35rem .5rem; border-radius: 8px; border: 1px solid #d9cfe2; flex-shrink: 0; }
+.role-who { flex: 1 1 auto; }
+.role-row select { width: auto; max-width: 48%; }
+@media (max-width: 480px) { .role-row { flex-wrap: wrap; } .role-row select { max-width: none; width: 100%; } }

@@ -4,18 +4,43 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-
-    // โปรไฟล์ผู้ใช้: อ่าน/แก้ได้เฉพาะของตัวเอง
-    match /users/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+    function roleDoc(uid) { return /databases/$(database)/documents/roles/$(uid); }
+    function lockDoc() { return /databases/$(database)/documents/meta/adminLock; }
+    function isAdmin() {
+      return signedIn() && exists(roleDoc(request.auth.uid))
+        && get(roleDoc(request.auth.uid)).data.role == 'admin';
     }
 
-    // ประวัติการบำรุงรักษา และทะเบียนหม้อแปลง: ต้องล็อกอินเท่านั้น
+    // โปรไฟล์ผู้ใช้: แก้ได้เฉพาะของตัวเอง · ผู้ดูแลอ่านรายชื่อทุกคนได้ (หน้า "สมาชิกและสิทธิ์")
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ระดับสมาชิก: ไม่มีเอกสาร = สมาชิกทั่วไป · role == 'admin' = ผู้ดูแลระบบ
+    match /roles/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      // ผู้ดูแลคนแรก: ตั้งตัวเองได้ครั้งเดียว ต้องสร้าง meta/adminLock ไปพร้อมกัน (หลังจากนั้นปิดถาวร)
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'admin'
+        && !exists(lockDoc()) && existsAfter(lockDoc());
+      // หลังจากนั้น: ผู้ดูแลแต่งตั้ง/ถอดคนอื่นได้ (เปลี่ยนสิทธิ์ตัวเองไม่ได้ กันระบบไม่มีผู้ดูแล)
+      allow create, update, delete: if isAdmin() && request.auth.uid != uid;
+    }
+    match /meta/adminLock {
+      allow read: if signedIn();
+      allow create: if signedIn() && !exists(lockDoc())
+        && getAfter(roleDoc(request.auth.uid)).data.role == 'admin';
+    }
+
+    // ประวัติการบำรุงรักษา: ต้องล็อกอินเท่านั้น
     match /transformer_history/{id} {
       allow read, write: if signedIn();
     }
+    // ทะเบียนหม้อแปลง (รวมเอกสารตั้งค่า) · ตั้งค่ารูปถ่าย Google Drive แก้ได้เฉพาะผู้ดูแล
     match /transformers/{id} {
-      allow read, write: if signedIn();
+      allow read: if signedIn();
+      allow write: if signedIn() && (id != '_config_photos' || isAdmin());
     }
 
     // อย่างอื่นปิดทั้งหมด

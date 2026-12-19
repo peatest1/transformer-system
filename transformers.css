@@ -516,3 +516,19 @@ html, body { overscroll-behavior: none; }
 .st-archive-row { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; margin-bottom: .6rem; }
 .st-archive-row select { padding: .3rem .5rem; border-radius: 8px; border: 1px solid #d9cfe2; font: inherit; }
 .st-archive-count { color: #6b6275; font-size: .92em; }
+
+/* ระดับสมาชิก (roles.js) */
+html:not(.is-admin) .admin-only { display: none !important; }
+html.is-admin .member-only { display: none !important; }
+.role-box { margin: .25rem 0 .4rem; }
+.role-pill { display: inline-block; padding: .1rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 600; }
+.role-admin { background: #3D2352; color: #fff; }
+.role-member { background: #efe9f3; color: #5a3d78; }
+.role-note { font-size: .82rem; color: #7a5200; background: #fff7e6; border-radius: 8px; padding: .4rem .6rem; margin: .4rem 0; line-height: 1.45; }
+.role-box-modal { max-width: 560px; }
+.role-intro { font-size: .9rem; margin: 0 0 .8rem; }
+.role-row { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .6rem 0; border-bottom: 1px solid #eee7f1; }
+.role-who { display: flex; flex-direction: column; min-width: 0; }
+.role-who strong em { font-style: normal; font-weight: 400; color: #8a8191; }
+.role-who span { font-size: .82rem; color: #8a8191; overflow-wrap: anywhere; }
+.role-row select { font: inherit; padding: .35rem .5rem; border-radius: 8px; border: 1px solid #d9cfe2; flex-shrink: 0; }

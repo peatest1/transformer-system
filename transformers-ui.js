@@ -324,8 +324,7 @@
         box.querySelector('.tr-plan-body').innerHTML =
             bar('เกินวาระแล้ว', overdue, '', 'tr-st-overdue', overdue ? "TRUI.openRegistry('overdue')" : '') +
             months.map((m, i) => bar(m.label + (i === 0 ? ' (เดือนนี้)' : ''), m.items.length,
-                m.kva ? m.kva.toLocaleString() + ' kVA' : '', i === 0 ? 'tr-st-soon' : 'tr-st-ok', '')).join('') +
-            `<p class="db-note">หม้อแปลงที่ยังใช้งานและครบวาระ (รอบ 1 ปี) ในแต่ละเดือน — ยังไม่นับที่เกินวาระไปแล้ว</p>`;
+                m.kva ? m.kva.toLocaleString() + ' kVA' : '', i === 0 ? 'tr-st-soon' : 'tr-st-ok', '')).join('');
     }
 
     function setDashTab(key) {
@@ -552,9 +551,9 @@
                         <input name="${k}" type="${type === 'beYear' ? 'number' : (type || 'text')}" value="${esc(
                             t[k] === null || t[k] === undefined || t[k] === '' ? '' : (type === 'beYear' ? Number(t[k]) + 543 : t[k]))}">
                     </label>`).join('')}
-                <label class="tr-check span-2"><input type="checkbox" name="warranty" ${isWarranty(t) ? 'checked' : ''}> อยู่ในประกัน (บำรุงรักษาฟรี) — คงไว้แม้สถานะเป็น "บำรุงรักษาแล้วเสร็จ"</label>
+                <label class="tr-check span-2"><input type="checkbox" name="warranty" ${isWarranty(t) ? 'checked' : ''}> อยู่ในประกัน (บำรุงรักษาฟรี)</label>
                 <label class="tr-check span-2"><input type="checkbox" name="active" ${t.active !== false ? 'checked' : ''}> ใช้งานอยู่ (นำไปคิดวาระ)</label>
-                ${t.needsReview ? '<label class="tr-check span-2"><input type="checkbox" name="reviewed"> ตรวจสอบข้อมูลแล้ว (เอาเครื่องหมาย "ต้องตรวจสอบ" ออก)</label>' : ''}
+                ${t.needsReview ? '<label class="tr-check span-2"><input type="checkbox" name="reviewed"> ตรวจสอบข้อมูลแล้ว</label>' : ''}
             </form>
             ${t.relatedCAs && t.relatedCAs.length ? `<div class="tr-muted">CA ที่ใช้หม้อแปลงร่วม: ${t.relatedCAs.map(r => esc(r.ca + ' ' + r.name)).join(', ')}</div>` : ''}
             ${t.specs && Object.keys(SPEC_LABELS).some(k => t.specs[k]) ? `<div class="tr-muted tr-specs">ข้อมูลจากการบันทึกล่าสุด: ${
@@ -1114,8 +1113,7 @@
                     <div class="tr-mini-main"><strong>${esc(t.peaNo)}</strong><span>${esc(t.name || t.location)}</span></div>
                     <div class="tr-mini-side tr-st-ok">${thDate(t.lastMaintenance)}</div></li>`).join('')}</ul>` : ''}
                 ${um.length ? `<h4 style="margin:1rem 0 .3rem;color:var(--primary-color)">${um.length} หม้อแปลงในประวัติที่ไม่มีในทะเบียน</h4>
-                    <p class="tr-muted">อาจเป็นหม้อแปลงที่ไม่อยู่ในชีต หรือพิมพ์เลข PEA ไม่ตรงกัน — กดที่รายการเพื่อเปิดบันทึกเดิม
-                    หรือกด "เพิ่มเข้าทะเบียน" เพื่อสร้างหม้อแปลงจากข้อมูลในบันทึก</p>
+                    <p class="tr-muted">กดรายการเพื่อเปิดบันทึก หรือ "เพิ่มเข้าทะเบียน"</p>
                     <ul class="tr-mini">${um.map(u => `<li onclick="TRUI.openRecord(${Number(u.rec.id)})">
                         <div class="tr-mini-main"><strong>${esc(u.pea || 'ไม่มีเลข PEA')}</strong><span>${esc(u.rec.location || '')}</span></div>
                         <div class="tr-mini-side">${thDate(u.date)}</div></li>`).join('')}</ul>` : ''}`;

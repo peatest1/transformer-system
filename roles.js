@@ -61,11 +61,9 @@
         if (!state.mode) { box.innerHTML = ''; return; }
         let html = `<span class="role-pill role-${state.mode === 'legacy' ? 'admin' : state.mode}">${state.mode === 'member' ? LABEL.member : LABEL.admin}</span>`;
         if (state.mode === 'legacy') {
-            html += `<p class="role-note">ยังไม่ได้อัปเดตกฎความปลอดภัย (Firestore Rules) — ตอนนี้ทุกคนเห็นทุกเมนู
-                วางกฎใหม่จากไฟล์ firestore.rules ใน Firebase Console แล้วเปิดแอปใหม่</p>`;
+            html += `<p class="role-note">ยังไม่ได้อัปเดต Firestore Rules</p>`;
         } else if (state.mode === 'member' && state.locked === false) {
-            html += `<p class="role-note">ระบบยังไม่มีผู้ดูแล — คนแรกที่กดจะเป็นผู้ดูแลระบบ</p>
-                <button type="button" class="hs-btn-sm hs-btn-sm-primary role-claim">ตั้งฉันเป็นผู้ดูแลระบบ</button>`;
+            html += `<button type="button" class="hs-btn-sm hs-btn-sm-primary role-claim">ตั้งฉันเป็นผู้ดูแลระบบ</button>`;
         }
         box.innerHTML = html;
         const c = box.querySelector('.role-claim');
@@ -119,9 +117,7 @@
             rs.docs.forEach(d => { roles[d.id] = (d.data() || {}).role; });
             const list = us.docs.map(d => Object.assign({ uid: d.id }, d.data()))
                 .sort((a, b) => ((roles[b.uid] === 'admin') - (roles[a.uid] === 'admin')) || String(a.name || '').localeCompare(String(b.name || ''), 'th'));
-            body.innerHTML = `<p class="tr-muted role-intro">ผู้ดูแลระบบเห็นเมนู พื้นที่เก็บข้อมูล · รูปถ่าย (Google Drive) · สมาชิก
-                ส่วนสมาชิกทั่วไปใช้งานบันทึก ทะเบียน หนังสือ และสไลด์ได้ตามปกติ</p>
-                <div class="role-list">${list.map(u => `
+            body.innerHTML = `<div class="role-list">${list.map(u => `
                     <div class="role-row">
                         <div class="role-who"><strong>${esc(u.name || 'ไม่ระบุชื่อ')}${u.uid === state.uid ? ' <em>(คุณ)</em>' : ''}</strong>
                             <span>${esc([u.position, u.email].filter(Boolean).join(' · '))}</span></div>

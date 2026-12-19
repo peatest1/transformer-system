@@ -290,7 +290,7 @@
                     <span class="lt-pick-sub">${esc(x.location && x.location !== x.name ? x.location : (x.name || ''))}${x.ca ? ' · CA ' + esc(x.ca) : ''}</span></span>
             </label>`;
         m.querySelector('.tr-modal-body').innerHTML = `
-            <p class="tr-muted">หม้อแปลงที่ติ๊กจะอยู่ในหนังสือฉบับเดียวกัน (ตารางละ 1 แถวต่อ 1 ลูก) — เอาติ๊กออกได้</p>
+            
             <div class="lt-pick-head">${esc(tr.name || tr.location || '')}${tr.ca ? ` — CA ${esc(tr.ca)}` : ''} · ${same.length} ลูก</div>
             ${same.map(x => row(x, true)).join('')}
             ${similar.length ? `<div class="lt-pick-head lt-pick-head2">ชื่อผู้ใช้ไฟเดียวกัน แต่คนละ CA (${similar.length} ลูก) — ติ๊กเพิ่มได้ถ้าต้องการรวมในฉบับเดียว</div>
@@ -374,7 +374,7 @@
         }
         m.querySelector('.lt-cust-search').value = '';
         m.querySelector('.lt-cust-note').textContent =
-            `หนังสือ 1 ฉบับต่อผู้ใช้ไฟ 1 ราย (CA เดียวกันรวมทุกลูก · ชื่อเดียวกันคนละ CA รวมได้ด้วยช่องติ๊กด้านล่าง) · จากรายการที่แสดงอยู่ ${groups.length.toLocaleString()} ราย / ${items.length.toLocaleString()} ลูก`;
+            `${groups.length.toLocaleString()} ราย · ${items.length.toLocaleString()} ลูก`;
         renderCustList();
         document.querySelectorAll('.tr-modal.show').forEach(x => x.classList.remove('show'));
         m.classList.add('show');
@@ -545,7 +545,7 @@
             </label>`;
         const pre = x => x.sameCa && dayDiff(x.date, main.date) <= 30 && !(x.rec && x.rec.completionLetterAt);
         m.querySelector('.tr-modal-body').innerHTML = `
-            <p class="tr-muted">ผู้ใช้ไฟรายนี้มีหม้อแปลงลูกอื่นที่บันทึกการบำรุงรักษาในช่วงใกล้กัน ติ๊กเพื่อรวมค่าใช้จ่ายในหนังสือฉบับเดียว (ระบุ "จำนวน ... เครื่อง" ให้อัตโนมัติ) และแนบแบบฟอร์มบันทึกผลของทุกลูก</p>
+            <p class="tr-muted">มีหม้อแปลงลูกอื่นของผู้ใช้ไฟรายนี้ ติ๊กเพื่อรวมในฉบับเดียว</p>
             <div class="lt-pick-head">${esc((main.tr && main.tr.name) || (main.rec && main.rec.location) || '')}${main.tr && main.tr.ca ? ` — CA ${esc(main.tr.ca)}` : ''}</div>
             ${row(main, -1, true, true)}
             ${others.map((x, i) => row(x, i, pre(x), false)).join('')}`;
@@ -652,7 +652,7 @@
                 <div class="tr-modal-head"><h3 class="tr-modal-title">พิมพ์ใบปะหน้าแจ้งค่าใช้จ่าย</h3>
                     <button type="button" class="tr-modal-x" onclick="TRUI.closeModal('lt-cover-modal')">✕</button></div>
                 <div class="tr-modal-body">
-                    <p class="tr-muted">เลือกบันทึกการบำรุงรักษาที่จะรวมในใบปะหน้าฉบับเดียว — 1 เครื่อง หรือหลายเครื่องของผู้ใช้ไฟรายเดียวกัน (คิดค่าใช้จ่ายรวม พร้อมแนบบันทึกผลทุกเครื่อง)</p>
+                    
                     <input type="search" class="lt-cust-search lt-cover-search" placeholder="ค้นหา PEA, ชื่อผู้ใช้ไฟ, CA...">
                     <div class="lt-cust-list lt-cover-list"></div>
                 </div>
@@ -990,7 +990,7 @@
                     ${field('ตำแหน่งผู้ลงนาม', 'signPos', 'textarea', 'span-2')}
                     ${field('ส่วนงานท้ายหนังสือ', 'footer', 'textarea', 'span-2')}
                     <div class="lt-f span-2 lt-text-actions">
-                        <div class="tr-muted">แก้ข้อความแล้วพิมพ์ได้เลย — ถ้าอยากให้หนังสือครั้งต่อไปใช้ข้อความนี้ด้วย ให้กด "บันทึกเป็นข้อความตั้งต้น" (ใช้ร่วมกันทุกเครื่อง แยกตามรูปแบบหนังสือ)</div>
+                        
                         <div class="lt-text-btns">
                             <button type="button" class="tr-btn tr-btn-sm tr-btn-primary" onclick="TRLetters.saveTextDefaults()">บันทึกเป็นข้อความตั้งต้น</button>
                             <button type="button" class="tr-btn tr-btn-sm" onclick="TRLetters.resetTexts()">คืนค่าข้อความตั้งต้น</button>
@@ -1051,7 +1051,7 @@
         const html = st.letters.map(L => st.type === 'notice' ? noticeHtml(L, st.common) : completionHtml(L, st.common)).join('');
         const box = $('letter-page').querySelector('.lt-preview');
         const att = st.type === 'completion' && st.formHtml && st.common.attachForm
-            ? `<div class="lt-attach-note">ตอนพิมพ์จะมี "บันทึกผลการบำรุงรักษาหม้อแปลง" (แบบฟอร์มเดิม${st.letters[0].count > 1 ? ' ' + st.letters[0].count + ' ชุด' : ''}) ต่อท้ายหนังสือ</div>` : '';
+            ? `<div class="lt-attach-note">แนบบันทึกผลการบำรุงรักษา${st.letters[0].count > 1 ? ' ' + st.letters[0].count + ' ชุด' : ''} ท้ายหนังสือ</div>` : '';
         box.innerHTML = html + att;
         fitPreview();
         fitUnitCells(box);
@@ -1269,7 +1269,6 @@
                 <div class="tr-modal-body lt-done-body">
                     <div class="lt-done-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg></div>
                     <h3>พิมพ์หนังสือเรียบร้อยแล้วหรือยัง?</h3>
-                    <p>ระบบบันทึกว่าออกหนังสือแล้ว ถ้ายังพิมพ์ไม่สำเร็จ กด "อยู่หน้านี้ต่อ" แล้วพิมพ์ใหม่ได้</p>
                 </div>
                 <div class="tr-modal-foot lt-done-foot">
                     <button type="button" class="tr-btn tr-btn-ghost lt-done-stay">อยู่หน้านี้ต่อ</button>

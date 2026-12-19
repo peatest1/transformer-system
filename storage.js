@@ -114,9 +114,8 @@
             </tbody></table>
             ${growth}
             <label class="st-storage-exempt"><input type="checkbox" ${exemptOn() ? 'checked' : ''}>
-                ตั้ง "ยกเว้นดัชนี" ช่อง data (ประวัติ) และ specs (ทะเบียน) ใน Firebase แล้ว — คำนวณใหม่ตามนั้น</label>
-            <p class="st-storage-note tr-muted">ตัวเลขนี้คำนวณในแอปตามสูตรของ Firestore (ข้อมูล + ดัชนี) จึงเป็นค่าประมาณ
-                · หนังสือที่พิมพ์ไม่ได้เก็บเป็นไฟล์ จึงไม่ใช้พื้นที่</p>
+                ตั้งยกเว้นดัชนี data / specs ใน Firebase แล้ว</label>
+            <p class="st-storage-note tr-muted">ค่าประมาณ</p>
             ${archiveHtml(docs[0])}`;
         body.querySelector('.st-storage-exempt input').onchange = e => {
             localStorage.setItem(EXEMPT_KEY, e.target.checked ? '1' : '0'); open();
@@ -142,8 +141,7 @@
         if (!hist) return '';
         return `<div class="st-archive">
             <h4>ย้ายประวัติเก่าออกไปเก็บ</h4>
-            <p class="tr-muted">ดาวน์โหลดประวัติเก่าเป็นไฟล์ Excel ก่อน แล้วจึงลบออกจากระบบเพื่อคืนพื้นที่
-                (บันทึกครั้งล่าสุดของหม้อแปลงแต่ละลูกจะไม่ถูกลบ) — ใช้เมื่อพื้นที่ใกล้เต็มเท่านั้น</p>
+            <p class="tr-muted">ดาวน์โหลด Excel แล้วลบออกจากระบบ (ไม่ลบบันทึกล่าสุดของแต่ละลูก)</p>
             <div class="st-archive-row">
                 <label>ประวัติที่เก่ากว่า <select class="st-archive-years">
                     ${[3, 5, 7, 10].map(y => `<option value="${y}" ${y === 5 ? 'selected' : ''}>${y} ปี</option>`).join('')}

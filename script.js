@@ -1241,10 +1241,28 @@ async function loadHistoryRecord(id, options = {}) {
     }
     window.buildRecordPrintHTML = buildRecordPrintHTML;
 
-    function printRecordHTML(printHTML) {
+    // รอโลโก้/รูป และฟอนต์ TH SarabunPSK ให้พร้อมก่อนเปิดหน้าพิมพ์ (ไม่งั้นพิมพ์ครั้งแรกโลโก้หาย/ตัวหนังสือถูกย่อ)
+    // ถ้าพร้อมอยู่แล้วจะไม่รอเลย (iOS เปิดหน้าต่างพิมพ์ช้ามากถ้ามีการรอคั่น)
+    async function waitPrintAssets(el) {
+        const fonts = ['16pt "TH SarabunPSK Web"', 'bold 16pt "TH SarabunPSK Web"'];
+        const fontsReady = () => { try { return !document.fonts || fonts.every(f => document.fonts.check(f)); } catch (e) { return true; } };
+        const imgs = Array.from(el.querySelectorAll('img')).filter(im => !(im.complete && im.naturalWidth));
+        if (fontsReady() && !imgs.length) return;
+        await Promise.race([
+            Promise.all([
+                ...imgs.map(im => (im.decode ? im.decode() : Promise.resolve()).catch(() => {})),
+                fontsReady() ? null : Promise.all(fonts.map(f => document.fonts.load(f, 'กขค 0123'))).catch(() => {})
+            ]),
+            new Promise(r => setTimeout(r, 3000))
+        ]);
+    }
+    window.waitPrintAssets = waitPrintAssets;
+
+    async function printRecordHTML(printHTML) {
         document.getElementById('print-container').innerHTML = printHTML;
 
         const printContainerEl = document.getElementById('print-container');
+        await waitPrintAssets(printContainerEl);
 
         function cleanupAfterPrint() {
             if (printContainerEl) printContainerEl.innerHTML = '';

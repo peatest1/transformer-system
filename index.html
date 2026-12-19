@@ -37,10 +37,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&family=Kanit:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=38">
-    <link rel="stylesheet" href="transformers.css?v=38">
-    <link rel="stylesheet" href="letters.css?v=38">
-    <link rel="stylesheet" href="meeting.css?v=38">
+    <link rel="stylesheet" href="styles.css?v=39">
+    <link rel="stylesheet" href="transformers.css?v=39">
+    <link rel="stylesheet" href="letters.css?v=39">
+    <link rel="stylesheet" href="meeting.css?v=39">
 
     <!-- ===== PWA ===== -->
     <link rel="manifest" href="manifest.json">
@@ -539,13 +539,11 @@
                         </div>
                         <div class="ph-grid" data-g="a"></div>
                     </div>
-                    <p class="ph-hint">ถ่ายใหม่หรือเลือกจากคลังรูปก็ได้ ระบบย่อขนาดให้อัตโนมัติ · รูปจะพิมพ์เป็นหน้า "ภาพถ่ายประกอบ" ต่อจากแบบบันทึกผล</p>
                 </section>
 
                 <section class="form-card">
                     <h2><span class="section-badge section-badge-accent">✓</span>ข้อมูลผู้ตรวจสอบ</h2>
                     <div class="grid-container">
-                        <p class="span-2 sig-note">ลายมือชื่อ: เว้นที่ว่างไว้ในแบบฟอร์ม — พิมพ์ออกมาแล้วเซ็นด้วยปากกา</p>
                         <div class="form-group span-2">
                             <label>ลงชื่อ (นาย/นาง/นางสาว)</label>
                             <input type="text" id="sign-name" placeholder="นายอับดุลรอฮีม มากาเต" value="">
@@ -764,9 +762,9 @@
                 <h3>ทะเบียนหม้อแปลง</h3>
                 <button type="button" class="st-item" onclick="TRUI.addNew()"><strong>เพิ่มหม้อแปลง</strong><span>เพิ่มหม้อแปลงติดตั้งใหม่เข้าทะเบียน</span></button>
                 <button type="button" class="st-item" onclick="TRUI.openImport()"><strong>นำเข้าจาก Google Sheets</strong><span>อัปโหลดไฟล์ Excel ที่ดาวน์โหลดจากชีต</span></button>
-                <button type="button" class="st-item" onclick="TRUI.syncFromHistory()"><strong>ดึงวันบำรุงรักษาจากประวัติ</strong><span>อัปเดตวันบำรุงรักษาล่าสุดจากบันทึกในแอป</span></button>
+                <button type="button" class="st-item" onclick="TRUI.syncFromHistory()"><strong>ดึงวันบำรุงรักษาจากประวัติ</strong><span>อัปเดตวันบำรุงรักษาล่าสุด</span></button>
                 <button type="button" class="st-item" onclick="TRUI.exportExcel()"><strong>ส่งออกทะเบียนเป็น Excel</strong><span>ดาวน์โหลดทะเบียนหม้อแปลงทั้งหมด</span></button>
-                <button type="button" class="st-item" onclick="TRUI.exportHistoryExcel()"><strong>ส่งออกประวัติการบำรุงรักษาเป็น Excel</strong><span>สำรองข้อมูล: ทุกบันทึก พร้อมค่าใช้จ่าย (แนะนำเดือนละครั้ง)</span></button>
+                <button type="button" class="st-item" onclick="TRUI.exportHistoryExcel()"><strong>ส่งออกประวัติการบำรุงรักษาเป็น Excel</strong><span>ทุกบันทึก พร้อมค่าใช้จ่าย</span></button>
             </section>
             <section class="st-card">
                 <h3>รายงาน</h3>
@@ -774,9 +772,9 @@
             </section>
             <section class="st-card admin-only">
                 <h3>ผู้ดูแลระบบ</h3>
-                <button type="button" class="st-item" onclick="TRRoles.openMembers()"><strong>สมาชิกและสิทธิ์</strong><span>ดูรายชื่อผู้ใช้ และแต่งตั้ง/ถอดผู้ดูแลระบบ</span></button>
-                <button type="button" class="st-item" onclick="TRStorage.open()"><strong>พื้นที่เก็บข้อมูล</strong><span>ดูว่าข้อมูลในระบบใช้พื้นที่ไปเท่าไหร่ จากโควต้าฟรี 1 GB</span></button>
-                <button type="button" class="st-item" onclick="TRPhotos.openSettings()"><strong>รูปถ่าย (Google Drive)</strong><span>ตั้งค่าที่เก็บรูปก่อน/หลังทำ และการเก็บรูปย้อนหลัง</span></button>
+                <button type="button" class="st-item" onclick="TRRoles.openMembers()"><strong>สมาชิกและสิทธิ์</strong><span>รายชื่อผู้ใช้และผู้ดูแลระบบ</span></button>
+                <button type="button" class="st-item" onclick="TRStorage.open()"><strong>พื้นที่เก็บข้อมูล</strong><span>ใช้ไปเท่าไหร่จาก 1 GB</span></button>
+                <button type="button" class="st-item" onclick="TRPhotos.openSettings()"><strong>รูปถ่าย (Google Drive)</strong><span>ที่เก็บรูปและการเก็บย้อนหลัง</span></button>
             </section>
             <section class="st-card">
                 <h3>หนังสือ</h3>
@@ -887,14 +885,14 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
     <!-- Chart.js for statistics -->
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
-    <script src="firebase-config.js?v=38"></script>
-    <script src="script.js?v=38"></script>
-    <script src="transformers-core.js?v=38"></script>
-    <script src="transformers-ui.js?v=38"></script>
-    <script src="letters.js?v=38"></script>
-    <script src="meeting.js?v=38"></script>
-    <script src="storage.js?v=38"></script>
-    <script src="photos.js?v=38"></script>
-    <script src="roles.js?v=38"></script>
+    <script src="firebase-config.js?v=39"></script>
+    <script src="script.js?v=39"></script>
+    <script src="transformers-core.js?v=39"></script>
+    <script src="transformers-ui.js?v=39"></script>
+    <script src="letters.js?v=39"></script>
+    <script src="meeting.js?v=39"></script>
+    <script src="storage.js?v=39"></script>
+    <script src="photos.js?v=39"></script>
+    <script src="roles.js?v=39"></script>
 </body>
 </html>

@@ -18,28 +18,35 @@
     }
 
     // state.mode: 'admin' | 'member' | 'legacy' (กฎ Firestore ยังไม่อัปเดต → เปิดทุกเมนูเหมือนเดิม)
-    const state = { uid: null, mode: null, locked: null, dept: null };
+    // state.preview: ผู้ดูแลลองดูในมุมมองแผนก ('pbs' | 'pmt' | null) — จำไว้ในแท็บนี้เท่านั้น
+    const state = { uid: null, mode: null, locked: null, dept: null, preview: null };
+    try { const pv = sessionStorage.getItem('pea_preview'); if (DEPT[pv]) state.preview = pv; } catch (e) { /* ignore */ }
+    const realAdmin = () => state.mode === 'admin' || state.mode === 'legacy';
+    const previewing = () => realAdmin() && !!state.preview;
 
     function me() { try { return JSON.parse(localStorage.getItem('pea_current_user') || '{}'); } catch (e) { return {}; } }
     function apply() {
-        const admin = state.mode === 'admin' || state.mode === 'legacy';
         const h = document.documentElement;
-        h.classList.toggle('is-admin', admin);
+        const d = dept();
+        h.classList.toggle('is-admin', isAdmin());
         // แบ่งหน้าที่: ผบส. ไม่เห็นปุ่มของ ผมต. และกลับกัน (ผู้ดูแล / ยังไม่มีแผนก = เห็นทุกอย่าง)
-        h.classList.toggle('dept-pbs', !admin && state.dept === 'pbs');
-        h.classList.toggle('dept-pmt', !admin && state.dept === 'pmt');
+        h.classList.toggle('dept-pbs', d === 'pbs');
+        h.classList.toggle('dept-pmt', d === 'pmt');
+        h.classList.toggle('role-previewing', previewing());
         renderProfile();
+        renderPreviewBar();
     }
     // ใช้ค่าที่จำไว้ก่อน กันเมนูกะพริบตอนเปิดแอป
     (function fromCache() {
         const u = me();
         const c = u.uid && localStorage.getItem('pea_role_' + u.uid);
-        if (c) { state.uid = u.uid; state.mode = c; document.documentElement.classList.toggle('is-admin', c === 'admin' || c === 'legacy'); }
+        if (c) { state.uid = u.uid; state.mode = c; }
         const d = u.uid && localStorage.getItem('pea_dept_' + u.uid);
         if (d) state.dept = d;
-        const adm = c === 'admin' || c === 'legacy';
-        document.documentElement.classList.toggle('dept-pbs', !adm && d === 'pbs');
-        document.documentElement.classList.toggle('dept-pmt', !adm && d === 'pmt');
+        const h = document.documentElement, eff = dept();
+        h.classList.toggle('is-admin', isAdmin());
+        h.classList.toggle('dept-pbs', eff === 'pbs');
+        h.classList.toggle('dept-pmt', eff === 'pmt');
     })();
 
     async function refresh() {
@@ -69,11 +76,37 @@
         window.dispatchEvent(new Event('tr-role-ready'));
         return state.mode;
     }
-    const isAdmin = () => state.mode === 'admin' || state.mode === 'legacy';
+    // ระหว่างลองดูมุมมองแผนก ผู้ดูแลจะใช้แอปเหมือนสมาชิกของแผนกนั้นทุกอย่าง
+    function isAdmin() { return realAdmin() && !state.preview; }
     // แผนกที่ใช้แบ่งหน้าที่ (ผู้ดูแล = null คือดูและทำได้ทุกแผนก)
-    const dept = () => isAdmin() ? null : state.dept;
+    function dept() { return previewing() ? state.preview : (realAdmin() ? null : state.dept); }
     // ทำขั้นของแผนกนี้ได้ไหม: ผู้ดูแล และคนที่ยังไม่มีแผนก ทำได้ทุกขั้น
-    const canAct = owner => isAdmin() || !state.dept || state.dept === owner;
+    const canAct = owner => isAdmin() || !dept() || dept() === owner;
+
+    // ===== ผู้ดูแล: ลองดูในมุมมองแผนก =====
+    function setPreview(v) {
+        if (!realAdmin()) return;
+        state.preview = DEPT[v] ? v : null;
+        try { if (state.preview) sessionStorage.setItem('pea_preview', state.preview); else sessionStorage.removeItem('pea_preview'); } catch (e) { /* ignore */ }
+        apply();
+        window.dispatchEvent(new Event('tr-role-ready'));
+        if (window.TRUI && TRUI.toast) TRUI.toast(state.preview ? `ดูในมุมมอง ${DEPT[state.preview]}` : 'กลับเป็นมุมมองผู้ดูแล');
+    }
+    function renderPreviewBar() {
+        let bar = $('role-preview-bar');
+        if (!previewing()) { if (bar) bar.remove(); return; }
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'role-preview-bar';
+            bar.setAttribute('role', 'region');
+            bar.setAttribute('aria-label', 'มุมมองทดลอง');
+            document.body.appendChild(bar);
+        }
+        bar.innerHTML = `<span>มุมมอง <b>${DEPT[state.preview]}</b></span>
+            ${['pbs', 'pmt'].map(k => `<button type="button" class="${state.preview === k ? 'on' : ''}" data-v="${k}" aria-pressed="${state.preview === k}">${DEPT[k]}</button>`).join('')}
+            <button type="button" class="exit" data-v="">กลับเป็นแอดมิน</button>`;
+        bar.querySelectorAll('button').forEach(b => { b.onclick = () => setPreview(b.dataset.v); });
+    }
 
     // เมนูเฉพาะแผนก: กันเปิดผ่านทางอื่นด้วย (นอกจากซ่อนปุ่ม)
     function deptGuard(owner, fn) {
@@ -96,12 +129,19 @@
         if (!state.mode) { box.innerHTML = ''; return; }
         let html = `<span class="role-pill role-${state.mode === 'legacy' ? 'admin' : state.mode}">${state.mode === 'member' ? LABEL.member : LABEL.admin}</span>` +
             (state.mode === 'member' && state.dept ? `<span class="role-pill role-dept">${DEPT_FULL[state.dept]}</span>` : '');
+        if (realAdmin()) {
+            const cur = state.preview || '';
+            html += `<div class="role-view" role="group" aria-label="ลองดูในมุมมอง"><span>ลองดูในมุมมอง</span>
+                ${[['', 'ผู้ดูแล'], ['pbs', DEPT.pbs], ['pmt', DEPT.pmt]].map(([k, l]) =>
+                    `<button type="button" data-v="${k}" class="${cur === k ? 'on' : ''}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>`;
+        }
         if (state.mode === 'legacy') {
             html += `<p class="role-note">ยังไม่ได้อัปเดต Firestore Rules</p>`;
         } else if (state.mode === 'member' && state.locked === false) {
             html += `<button type="button" class="hs-btn-sm hs-btn-sm-primary role-claim">ตั้งฉันเป็นผู้ดูแลระบบ</button>`;
         }
         box.innerHTML = html;
+        box.querySelectorAll('.role-view button').forEach(b => { b.onclick = () => setPreview(b.dataset.v); });
         const c = box.querySelector('.role-claim');
         if (c) c.onclick = claim;
     }
@@ -214,7 +254,7 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
 
-    window.TRRoles = { refresh, isAdmin, dept, canAct, deptGuard, DEPT, DEPT_FULL, openMembers: guard(openMembers), guard, state };
+    window.TRRoles = { refresh, isAdmin, dept, canAct, deptGuard, setPreview, previewing, DEPT, DEPT_FULL, openMembers: guard(openMembers), guard, state };
 })();
 
 // เมนูผู้ดูแล: กันเปิดผ่านทางอื่นด้วย (นอกจากซ่อนปุ่ม)

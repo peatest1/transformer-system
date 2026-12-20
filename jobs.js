@@ -417,6 +417,7 @@
         more: k => { view.limit[k] = (view.limit[k] || PAGE_SIZE) + PAGE_SIZE; render(); }
     };
     window.addEventListener('tr-role-ready', () => {
+        view.scope = myDept() ? 'mine' : 'all';
         renderHome();
         if ($('jobs-page') && $('jobs-page').style.display === 'block') render();
     });

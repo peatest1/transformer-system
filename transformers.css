@@ -702,3 +702,10 @@ html.role-previewing .hs-main, html.role-previewing .tr-page-body { padding-bott
 .tr-btn.tr-del-yes:hover { background: #A63B30; }
 .tr-modal.show .tr-del-box { margin: auto; }
 .tr-btn.tr-del-no { border: 1px solid #D9D0DE; background: #fff; color: var(--primary-color); }
+
+/* มือถือ: แถบแท็บ/ชื่อยาวต้องไม่ดันการ์ดให้กว้างเกินจอ */
+.db-row { grid-template-columns: minmax(0, 1fr); }
+.db-row > * { min-width: 0; }
+#tr-follow, .jb-hp, .jb-hp-pane { min-width: 0; max-width: 100%; }
+#tr-follow .tr-mini li { min-width: 0; }
+@media (min-width: 1100px) { .db-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }

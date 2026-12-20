@@ -141,7 +141,7 @@
             state.config = {};
             all.filter(t => t.kind === 'config').forEach(t => { state.config[t.id] = t; });
             all = all.filter(t => t.kind !== 'config');
-            // หม้อแปลงที่ลบแล้วเก็บไว้เป็นเครื่องหมาย (deleted) เพื่อไม่ให้นำเข้าจากชีตซ้ำ
+            // หม้อแปลงที่ลบด้วยวิธีเก่า (ทำเครื่องหมาย deleted) ยังซ่อนไว้ · นำเข้าจากชีตจะเพิ่มกลับมาได้
             state.deletedIds = new Set(all.filter(t => t.deleted).map(t => t.id));
             state.list = all.filter(t => !t.deleted).map(withDue);
             state.loaded = true;
@@ -644,19 +644,53 @@
         }
     }
 
-    // ลบหม้อแปลงออกจากทะเบียน (เช่น ถอนการติดตั้ง) — ประวัติการบำรุงรักษาเดิมยังอยู่ครบ
+    // ป๊อปอัพยืนยันการลบ (แทน confirm ของเบราว์เซอร์)
+    function confirmDelete(t) {
+        return new Promise(resolve => {
+            let m = $('tr-del-modal');
+            if (!m) {
+                m = document.createElement('div');
+                m.id = 'tr-del-modal';
+                m.className = 'tr-modal';
+                m.setAttribute('role', 'alertdialog');
+                m.setAttribute('aria-modal', 'true');
+                m.setAttribute('aria-labelledby', 'tr-del-title');
+                document.body.appendChild(m);
+            }
+            m.innerHTML = `<div class="tr-modal-box tr-del-box">
+                <div class="tr-del-ic" aria-hidden="true">!</div>
+                <h3 id="tr-del-title">ลบหม้อแปลงออกจากทะเบียน?</h3>
+                <div class="tr-del-who"><b>${esc(t.name || t.location || 'ไม่ระบุชื่อ')}</b>
+                    <span>PEA ${esc(t.peaNo || t.id)}${t.kva ? ' · ' + esc(t.kva) + ' kVA' : ''}</span></div>
+                <ul class="tr-del-notes">
+                    <li class="tr-del-warn">ข้อมูลหม้อแปลงลูกนี้จะถูกลบถาวร กู้คืนไม่ได้</li>
+                    <li>ประวัติการบำรุงรักษาที่เคยบันทึกยังอยู่ในหน้าประวัติบันทึก</li>
+                    <li>ถ้าในชีตยังมีลูกนี้ นำเข้าจาก Google Sheet ครั้งหน้าจะกลับมาใหม่</li>
+                </ul>
+                <div class="tr-del-foot">
+                    <button type="button" class="tr-btn tr-btn-ghost tr-del-no">ยกเลิก</button>
+                    <button type="button" class="tr-btn tr-del-yes">ลบออกจากทะเบียน</button>
+                </div></div>`;
+            const done = v => { m.classList.remove('show'); document.removeEventListener('keydown', key); resolve(v); };
+            const key = e => { if (e.key === 'Escape') done(false); };
+            m.onclick = e => { if (e.target === m) done(false); };
+            m.querySelector('.tr-del-no').onclick = () => done(false);
+            m.querySelector('.tr-del-yes').onclick = () => done(true);
+            document.addEventListener('keydown', key);
+            m.classList.add('show');
+            setTimeout(() => m.querySelector('.tr-del-no').focus(), 30);   // ปุ่มที่โฟกัสก่อน = ยกเลิก กันกด Enter พลาด
+        });
+    }
+
+    // ลบหม้อแปลงออกจากทะเบียนถาวร — ประวัติการบำรุงรักษา (transformer_history) ยังอยู่ครบ
     async function removeTransformer(id) {
         const t = findById(id);
         if (!t) return;
         const label = `${t.peaNo || t.id} ${t.name || t.location || ''}`.trim();
-        if (!confirm(`ลบหม้อแปลง ${label} ออกจากทะเบียน?\n\n• ประวัติการบำรุงรักษาที่เคยบันทึกยังอยู่ครบ\n• นำเข้าจาก Google Sheet ครั้งหน้า รายการนี้จะไม่ถูกเพิ่มกลับมา\n\nถ้าแค่หยุดใช้ชั่วคราว ให้เอาเครื่องหมาย "ใช้งานอยู่" ออกแทน`)) return;
+        if (!(await confirmDelete(t))) return;
         try {
-            await settleWrite(db.collection(COLLECTION).doc(id).set({
-                deleted: true, deletedAt: Date.now(), updatedAt: Date.now(),
-                deletedBy: (JSON.parse(localStorage.getItem('pea_current_user') || '{}').name) || ''
-            }, { merge: true }));
+            await settleWrite(db.collection(COLLECTION).doc(id).delete());
             state.list = state.list.filter(x => x.id !== id);
-            (state.deletedIds = state.deletedIds || new Set()).add(id);
             closeModal('tr-detail-modal');
             toast(`ลบ ${label} ออกจากทะเบียนแล้ว`);
             refreshViews();
@@ -876,9 +910,6 @@
             if (!parsed.transformers.length) throw new Error('ไม่พบข้อมูลหม้อแปลง — ต้องมีแท็บชื่อ DATA หรือ แขวงทางหลวง');
             await loadTransformers().catch(() => []);
             const existing = new Map(state.list.map(t => [t.id, t]));
-            const deleted = state.deletedIds || new Set();
-            const skipped = parsed.transformers.filter(t => deleted.has(t.id)).length;
-            parsed.transformers = parsed.transformers.filter(t => !deleted.has(t.id));
             let added = 0, updated = 0;
             parsed.transformers.forEach(t => { if (existing.has(t.id)) updated++; else added++; });
             const review = parsed.transformers.filter(t => t.needsReview);
@@ -891,7 +922,6 @@
                     <div>แขวงทางหลวง <strong>${s.byGroup.highway || 0}</strong></div>
                     <div>ใหม่ <strong>${added}</strong> · อัปเดต <strong>${updated}</strong></div>
                 </div>
-                ${skipped ? `<p class="tr-muted">ข้าม ${skipped} รายการที่เคยลบออกจากทะเบียนแล้ว</p>` : ''}
                 <p class="tr-muted">อ่านจากแท็บ: ${esc(parsed.sheetsUsed.join(', '))}.
                     หม้อแปลงที่มีในแอปแล้ว: ข้อมูลที่แก้ไขในแอปจะไม่ถูกทับ ชีตเติมให้เฉพาะช่องที่ว่าง และใช้วันบำรุงรักษาล่าสุดที่ใหม่กว่า</p>
                 ${review.length ? `<details class="tr-review"><summary>${review.length} รายการต้องตรวจสอบภายหลัง (นำเข้าได้ แล้วแก้ในแอป)</summary>
@@ -920,7 +950,7 @@
                 const batch = db.batch();
                 items.slice(i, i + 400).forEach(t => {
                     const ex = existing.get(t.id);
-                    const data = Object.assign({}, t, { importedAt: now, updatedAt: now });
+                    const data = Object.assign({}, t, { importedAt: now, updatedAt: now, deleted: false });
                     if (ex) {
                         // ข้อมูลในแอปคือตัวจริง: ชีตเติมได้เฉพาะช่องที่ในแอปยังว่าง
                         Object.keys(ex).forEach(k => {
@@ -1089,7 +1119,7 @@
                 if (pea && findById(pea)) {
                     const cur = latest.get(pea);
                     if (!cur || date > cur.date) latest.set(pea, { date, rec: r });
-                } else if (!(pea && state.deletedIds && state.deletedIds.has(pea))) {
+                } else {
                     const key = pea || ('?' + (r.location || r.id));
                     const cur = unmatched.get(key);
                     if (!cur || date > cur.date) unmatched.set(key, { pea, date, rec: r });

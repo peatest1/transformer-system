@@ -665,3 +665,22 @@ html.dept-pmt .only-pbs, html.dept-pbs .only-pmt { display: none !important; }
 @media print { #role-preview-bar { display: none !important; } }
 html.role-previewing .hs-main, html.role-previewing .tr-page-body { padding-bottom: 9rem; }
 @media (max-width: 420px) { #role-preview-bar { font-size: .8rem; padding: .35rem .45rem; } #role-preview-bar button { padding: .25rem .6rem; } }
+
+/* ===== งานของฉัน (หน้าแรก): รายการย่อแต่ละขั้น ===== */
+.jb-hp-head { display: none; font-weight: 700; color: var(--text-main); margin-bottom: 0.2rem; }
+.jb-hp-head small { display: block; font-size: 0.76rem; font-weight: 600; color: var(--text-muted); }
+.jb-hp-pane { min-width: 0; }
+.jb-hp-tabs { overflow-x: auto; scrollbar-width: none; }
+.jb-hp-tabs .db-tab { flex: 1 0 auto; padding-left: 0.6rem; padding-right: 0.6rem; }
+.jb-n-pbs { color: #5A3388; } .jb-n-pmt { color: #A3540F; }
+.jb-hi { font-style: normal; font-weight: 700; font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-pill.jb-p-pbs { background: #EEE8F6; color: #5B3F8C; } .jb-hi.jb-p-pbs { color: #5B3F8C; }
+.tr-pill.jb-p-pmt { background: #FBEBDD; color: #8A450F; } .jb-hi.jb-p-pmt { color: #8A450F; }
+.tr-pill.jb-p-soon { background: #FDF1E1; color: #A3610F; } .jb-hi.jb-p-soon { color: #A3610F; }
+.tr-pill.jb-p-bad { background: #FCEDEA; color: #B23A2E; } .jb-hi.jb-p-bad { color: #B23A2E; }
+@media (min-width: 900px) {
+    .jb-hp-tabs { display: none; }
+    .jb-hp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 1.6rem; }
+    .jb-hp .jb-hp-pane { display: block; }
+    .jb-hp-head { display: block; }
+}

@@ -334,6 +334,62 @@
     // =================================================================
     // การ์ด "งานของฉัน" หน้าแรก (แทน "งานที่ต้องติดตาม")
     // =================================================================
+    // รายการย่อในการ์ดหน้าแรก: บรรทัดรองเน้นวันที่ของขั้นนั้น + ป้ายจำนวนวันด้านขวา
+    function homeItem(t, k, today) {
+        const days = iso => iso ? Math.max(0, C.daysBetween(iso, today)) : null;
+        let hi = '', pill = '', cls = 'jb-p-pbs';
+        switch (k) {
+            case 'due':
+                if (t.jobOpenedAt && (!t.lastMaintenance || t.jobOpenedAt > t.lastMaintenance)) { hi = 'ลูกค้าขอ ' + thDate(t.jobOpenedAt); pill = 'ลูกค้าขอ'; }
+                else if (t._due && t._due.daysLeft < 0) { hi = 'ครบวาระ ' + thDate(t._due.nextDue); pill = `เกิน ${-t._due.daysLeft} วัน`; cls = 'jb-p-bad'; }
+                else { hi = 'ครบวาระ ' + thDate(t._due && t._due.nextDue); pill = `อีก ${t._due ? t._due.daysLeft : '-'} วัน`; cls = 'jb-p-soon'; }
+                break;
+            case 'notified': {
+                const d = days(t.noticeSentAt);
+                if (d === null) { hi = 'ไม่มีวันที่แจ้ง'; pill = 'รอตอบรับ'; break; }
+                hi = 'แจ้ง ' + thDate(t.noticeSentAt) + (d >= FOLLOW_UP_DAYS ? ' · แจ้งซ้ำได้' : ` · อีก ${FOLLOW_UP_DAYS - d} วันแจ้งซ้ำ`);
+                pill = `แจ้งแล้ว ${d} วัน`;
+                cls = d >= FOLLOW_UP_DAYS ? 'jb-p-bad' : d >= 60 ? 'jb-p-soon' : 'jb-p-pbs';
+                break;
+            }
+            case 'accepted': {
+                const d = days(t.acceptedAt);
+                hi = t.acceptedAt ? 'ตอบรับ ' + thDate(t.acceptedAt) : 'ตอบรับแล้ว';
+                pill = d === null ? 'รอนัด' : `รอนัด ${d} วัน`; cls = d !== null && d > 30 ? 'jb-p-soon' : 'jb-p-pmt';
+                break;
+            }
+            case 'sched': {
+                const d = C.daysBetween(today, t.appointDate);
+                hi = 'นัด ' + thDate(t.appointDate, true);
+                pill = d < 0 ? `เลยนัด ${-d} วัน` : d === 0 ? 'วันนี้' : `อีก ${d} วัน`;
+                cls = d < 0 ? 'jb-p-bad' : d <= 3 ? 'jb-p-soon' : 'jb-p-pmt';
+                break;
+            }
+            case 'bill': {
+                const d = days(t.lastMaintenance);
+                hi = 'บำรุงรักษา ' + thDate(t.lastMaintenance);
+                pill = `ทำแล้ว ${d} วัน`; cls = d > 30 ? 'jb-p-bad' : d > 14 ? 'jb-p-soon' : 'jb-p-pmt';
+                break;
+            }
+            case 'unpaid': {
+                const d = days(t.completionLetterAt);
+                hi = 'แจ้งค่าใช้จ่าย ' + thDate(t.completionLetterAt);
+                pill = `ค้าง ${d} วัน`; cls = d > 60 ? 'jb-p-bad' : 'jb-p-pbs';
+                break;
+            }
+        }
+        return `<li onclick="TRUI.openDetail('${esc(t.id)}')">
+            <div class="tr-mini-main">
+                <strong>${esc(t.name || t.location || 'ไม่ระบุชื่อ')}</strong>
+                <em class="jb-hi ${cls}">${esc(hi)}</em>
+                <span>PEA ${esc(t.peaNo || '—')}${t.kva ? ' · ' + esc(t.kva) + ' kVA' : ''}</span>
+            </div>
+            <div class="tr-pill ${cls}">${esc(pill)}</div>
+        </li>`;
+    }
+
+    const HOME_LIMIT = 5;
+    let homeTab = null;
     function renderHome() {
         const box = $('tr-follow');
         if (!box || !window.TRUI) return;
@@ -350,26 +406,31 @@
             const it = g[k];
             if (!it.length) return '';
             if (k === 'due') { const n = it.filter(t => t._due && t._due.daysLeft < 0).length; return n ? { t: `เกินวาระ ${n} ลูก`, w: true } : ''; }
-            if (k === 'notified') {
-                const n = it.filter(t => followUp(t, today)).length;
-                if (n) return { t: `ครบ 3 เดือน ต้องแจ้งซ้ำ ${n} ราย`, w: true };
-                const old = it.map(t => t.noticeSentAt || '').filter(Boolean).sort()[0];
-                return old ? { t: `นานสุด แจ้งแล้ว ${C.daysBetween(old, today)} วัน` } : '';
-            }
-            if (k === 'sched') { const nx = it.find(t => t.appointDate >= today); return nx ? { t: 'นัดถัดไป ' + thDate(nx.appointDate, true) } : ''; }
-            if (k === 'accepted') { return { t: 'ผบส. ส่งมาล่าสุด ' + thDate(it.map(t => t.acceptedAt || '').sort().pop() || '') }; }
+            if (k === 'notified') { const n = it.filter(t => followUp(t, today)).length; return n ? { t: `ครบ 3 เดือน แจ้งซ้ำได้ ${n} ราย`, w: true } : ''; }
+            if (k === 'sched') { const n = it.filter(t => t.appointDate < today).length; return n ? { t: `เลยนัด ${n} ราย`, w: true } : ''; }
             if (k === 'unpaid') return { t: 'ไม่บังคับ' };
             return '';
         };
-        body.innerHTML = `<ul class="jb-home">${keys.map(k => {
-                const s = sub(k);
-                return `<li><button type="button" onclick="TRJobs.open('${k}')">
-                    <span class="jb-home-n ${g[k].length ? 'jb-' + STAGES[k].owner : 'zero'}">${g[k].length}</span>
-                    <span class="jb-home-t"><strong>${STAGES[k].label}</strong>${s ? `<small class="${s.w ? 'jb-warn' : ''}">${esc(s.t)}</small>` : ''}</span>
-                    <span class="jb-home-go" aria-hidden="true">›</span></button></li>`;
-            }).join('')}</ul>
-            <button type="button" class="db-more" onclick="TRJobs.open()">ดูงานทั้งหมด ›</button>`;
+        if (!homeTab || !keys.includes(homeTab)) homeTab = keys.find(k => g[k].length) || keys[0];
+        const n = k => `<span class="db-tab-n jb-n-${STAGES[k].owner}">${g[k].length.toLocaleString()}</span>`;
+        body.innerHTML = `
+            <div class="db-tabs jb-hp-tabs" role="tablist">
+                ${keys.map(k => `<button type="button" role="tab" class="db-tab ${k === homeTab ? 'active' : ''}"
+                    onclick="TRJobs.homeTab('${k}')">${STAGES[k].short} ${n(k)}</button>`).join('')}
+            </div>
+            <div class="jb-hp ${keys.length > 3 ? 'many' : ''}">
+                ${keys.map(k => {
+                    const s = sub(k), it = g[k];
+                    return `<div class="db-pane jb-hp-pane ${k === homeTab ? 'active' : ''}" data-stage="${k}">
+                        <div class="jb-hp-head"><span>${STAGES[k].label} ${n(k)}</span>${s ? `<small class="${s.w ? 'jb-warn' : ''}">${esc(s.t)}</small>` : ''}</div>
+                        ${it.length ? `<ul class="tr-mini">${it.slice(0, HOME_LIMIT).map(t => homeItem(t, k, today)).join('')}</ul>
+                            <button type="button" class="db-more" onclick="TRJobs.open('${k}')">ดูทั้งหมด ${it.length.toLocaleString()} รายการ ›</button>`
+                            : `<p class="db-empty">${STAGES[k].empty}</p>`}
+                    </div>`;
+                }).join('')}
+            </div>`;
     }
+    function setHomeTab(k) { homeTab = k; renderHome(); }
 
     // =================================================================
     // ส่วนงานในหน้าต่างรายละเอียดหม้อแปลง
@@ -410,7 +471,7 @@
     }
 
     window.TRJobs = {
-        STAGES, ORDER, stageOf, isUnpaid, groups, open, render, renderHome, decorateDetail, act,
+        STAGES, ORDER, stageOf, isUnpaid, groups, open, render, renderHome, decorateDetail, homeTab: setHomeTab, act,
         currentStage: () => view.stage === 'all' ? null : view.stage,
         setScope: s => { view.scope = s; render(); },
         setStage: k => { view.stage = k; render(); },

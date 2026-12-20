@@ -680,7 +680,8 @@ html.role-previewing .hs-main, html.role-previewing .tr-page-body { padding-bott
 .tr-pill.jb-p-bad { background: #FCEDEA; color: #B23A2E; } .jb-hi.jb-p-bad { color: #B23A2E; }
 @media (min-width: 900px) {
     .jb-hp-tabs { display: none; }
-    .jb-hp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 1.6rem; }
+    .jb-hp { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 1rem 1.6rem; }
     .jb-hp .jb-hp-pane { display: block; }
     .jb-hp-head { display: block; }
 }
+#tr-follow .jb-hp .tr-mini li { padding-top: 0.45rem; padding-bottom: 0.45rem; }

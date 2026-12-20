@@ -79,7 +79,7 @@
         });
         const by = f => (a, b) => String(f(a) || '').localeCompare(String(f(b) || ''));
         g.due.sort((a, b) => ((a._due && a._due.daysLeft) ?? 9e9) - ((b._due && b._due.daysLeft) ?? 9e9));
-        g.notified.sort(by(t => t.noticeSentAt || '0'));
+        g.notified.sort(by(t => t.noticeSentAt || '9'));   // ไม่มีวันที่แจ้ง ไปท้ายรายการ
         g.accepted.sort(by(t => t.acceptedAt || '0'));
         g.sched.sort(by(t => t.appointDate));
         g.bill.sort(by(t => t.lastMaintenance));
@@ -388,7 +388,7 @@
         </li>`;
     }
 
-    const HOME_LIMIT = 5;
+    const HOME_LIMIT = 3;
     let homeTab = null;
     function renderHome() {
         const box = $('tr-follow');
@@ -401,14 +401,14 @@
         if (!list.length) { body.innerHTML = '<p class="db-empty">ยังไม่มีข้อมูลหม้อแปลง</p>'; return; }
         const today = C.todayISO();
         const g = groups(list, today);
-        const keys = d ? ORDER.filter(k => STAGES[k].owner === d) : ORDER;
+        // หน้าแรกไม่แสดง "ยังไม่ชำระ" (ตัวเสริม) — ดูได้ในหน้างาน
+        const keys = (d ? ORDER.filter(k => STAGES[k].owner === d) : ORDER).filter(k => !STAGES[k].optional);
         const sub = k => {
             const it = g[k];
             if (!it.length) return '';
             if (k === 'due') { const n = it.filter(t => t._due && t._due.daysLeft < 0).length; return n ? { t: `เกินวาระ ${n} ลูก`, w: true } : ''; }
             if (k === 'notified') { const n = it.filter(t => followUp(t, today)).length; return n ? { t: `ครบ 3 เดือน แจ้งซ้ำได้ ${n} ราย`, w: true } : ''; }
             if (k === 'sched') { const n = it.filter(t => t.appointDate < today).length; return n ? { t: `เลยนัด ${n} ราย`, w: true } : ''; }
-            if (k === 'unpaid') return { t: 'ไม่บังคับ' };
             return '';
         };
         if (!homeTab || !keys.includes(homeTab)) homeTab = keys.find(k => g[k].length) || keys[0];
@@ -418,7 +418,7 @@
                 ${keys.map(k => `<button type="button" role="tab" class="db-tab ${k === homeTab ? 'active' : ''}"
                     onclick="TRJobs.homeTab('${k}')">${STAGES[k].short} ${n(k)}</button>`).join('')}
             </div>
-            <div class="jb-hp ${keys.length > 3 ? 'many' : ''}">
+            <div class="jb-hp" style="--cols:${Math.min(3, keys.length)}">
                 ${keys.map(k => {
                     const s = sub(k), it = g[k];
                     return `<div class="db-pane jb-hp-pane ${k === homeTab ? 'active' : ''}" data-stage="${k}">

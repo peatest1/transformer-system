@@ -344,7 +344,7 @@
             <li onclick="TRUI.openDetail('${esc(t.id)}')">
                 <div class="tr-mini-main">
                     <strong>${esc(t.name || t.location || 'ไม่ระบุชื่อ')}</strong>
-                    <span>${!showDone && noticePending(t) ? `<em class="db-sent">แจ้งแล้ว ${thDate(t.noticeSentAt)}</em>` : ''}PEA ${esc(t.peaNo || '—')}${t.kva ? ' · ' + esc(t.kva) + ' kVA' : ''}${t.location && t.location !== t.name ? ' · ' + esc(t.location) : ''}</span>
+                    <span>${!showDone && noticePending(t) ? `<em class="db-sent">แจ้ง ${thDate(t.noticeSentAt)} · ${Math.max(0, C.daysBetween(t.noticeSentAt, C.todayISO()))} วัน</em>` : ''}PEA ${esc(t.peaNo || '—')}${t.kva ? ' · ' + esc(t.kva) + ' kVA' : ''}${t.location && t.location !== t.name ? ' · ' + esc(t.location) : ''}</span>
                 </div>
                 <div class="tr-pill ${showDone ? 'tr-st-ok' : STATUS[t._due.status].cls}">
                     ${showDone ? thDate(t.lastMaintenance) : esc(dueText(t._due))}
@@ -496,8 +496,8 @@
             <td data-label="บำรุงล่าสุด">${thDate(t.lastMaintenance)}</td>
             <td data-label="วาระถัดไป">${thDate(t._due.nextDue)}<div class="tr-muted">${esc(dueText(t._due))}</div></td>
             <td class="tr-actions">
-                <button type="button" class="tr-btn tr-btn-primary tr-btn-sm" onclick="TRUI.startMaintenance('${esc(t.id)}')">บำรุงรักษา</button>
-                <button type="button" class="tr-btn tr-btn-sm" onclick="TRLetters.openNotice('${esc(t.id)}')" title="ออกหนังสือแจ้งถึงวาระ">แจ้งวาระ</button>
+                <button type="button" class="tr-btn tr-btn-primary tr-btn-sm only-pmt" onclick="TRUI.startMaintenance('${esc(t.id)}')">บำรุงรักษา</button>
+                <button type="button" class="tr-btn tr-btn-sm only-pbs" onclick="TRLetters.openNotice('${esc(t.id)}')" title="ออกหนังสือแจ้งถึงวาระ">แจ้งวาระ</button>
                 <button type="button" class="tr-btn tr-btn-sm" onclick="TRUI.openDetail('${esc(t.id)}')">รายละเอียด</button>
             </td>
         </tr>`;
@@ -561,8 +561,8 @@
                 Object.keys(SPEC_LABELS).filter(k => t.specs[k]).map(k => esc(SPEC_LABELS[k] + ' ' + t.specs[k])).join(' · ')}</div>` : ''}
             <div id="tr-detail-history" class="tr-detail-history"></div>`;
         m.querySelector('.tr-modal-foot').innerHTML = `
-            ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-primary" onclick="TRUI.startMaintenance('${esc(t.id)}')">บันทึกการบำรุงรักษา</button>
-                <button type="button" class="tr-btn" onclick="TRLetters.openNotice('${esc(t.id)}')">ออกหนังสือแจ้งวาระ</button>`}
+            ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-primary only-pmt" onclick="TRUI.startMaintenance('${esc(t.id)}')">บันทึกการบำรุงรักษา</button>
+                <button type="button" class="tr-btn only-pbs" onclick="TRLetters.openNotice('${esc(t.id)}')">ออกหนังสือแจ้งวาระ</button>`}
             <button type="button" class="tr-btn" onclick="TRUI.saveDetail('${esc(t.id)}')">บันทึกข้อมูล</button>
             ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-danger" onclick="TRUI.remove('${esc(t.id)}')">ลบออกจากทะเบียน</button>`}
             <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('tr-detail-modal')">ปิด</button>`;
@@ -584,7 +584,7 @@
                 ? '<ul class="tr-mini">' + recs.map(r => `<li onclick="TRUI.openRecord(${Number(r.id)})">
                     <div class="tr-mini-main"><strong>${esc((r.data && r.data['sign-date']) ? thDate(r.data['sign-date']) : r.date)}</strong>
                     <span>${esc(r.location || '')}${r.completionLetterAt ? ' · ออกหนังสือแล้ว ' + thDate(r.completionLetterAt) : ''}</span></div>
-                    <button type="button" class="tr-btn tr-btn-sm" onclick="event.stopPropagation();TRLetters.openCompletion(${Number(r.id)}, '${esc(peaNo)}')">หนังสือแจ้งค่าใช้จ่าย</button></li>`).join('') + '</ul>'
+                    <button type="button" class="tr-btn tr-btn-sm only-pmt" onclick="event.stopPropagation();TRLetters.openCompletion(${Number(r.id)}, '${esc(peaNo)}')">หนังสือแจ้งค่าใช้จ่าย</button></li>`).join('') + '</ul>'
                 : '<p class="tr-empty-sm">ยังไม่มีบันทึกในแอป</p>');
         } catch (e) {
             box.innerHTML = '';
@@ -1184,7 +1184,7 @@
     function topLinks(a) {
         return NAV.map(([k, label, fn]) => `<button type="button" class="hs-tab ${a === k ? 'active' : ''}" ${a === k ? 'aria-current="page"' : ''}
                 onclick="${a === k && k === 'home' ? "window.scrollTo({top:0,behavior:'smooth'})" : fn}">${navIc(k)} ${label}</button>`).join('') +
-            `<button type="button" class="hs-navlink emph" onclick="newRecordClick()">${navIc('add')} บันทึกใหม่</button>`;
+            `<button type="button" class="hs-navlink emph only-pmt" onclick="newRecordClick()">${navIc('add')} บันทึกใหม่</button>`;
     }
     function renderNavSlots() {
         const item = (key, label, onclick, active) => `<button type="button" class="hs-bn-item ${active === key ? 'active' : ''}" ${active === key ? 'aria-current="page"' : ''} onclick="${onclick}">
@@ -1194,7 +1194,7 @@
             slot.innerHTML = `<nav class="hs-bottomnav" aria-label="เมนูหลัก">
                 ${item('home', 'หน้าแรก', a === 'home' ? "window.scrollTo({top:0,behavior:'smooth'})" : 'TRUI.backHome()', a)}
                 ${item('jobs', 'งาน', 'TRJobs.open()', a)}
-                <button type="button" class="hs-bn-item hs-bn-add" onclick="newRecordClick()" aria-label="บันทึกข้อมูลใหม่">
+                <button type="button" class="hs-bn-item hs-bn-add only-pmt" onclick="newRecordClick()" aria-label="บันทึกข้อมูลใหม่">
                     <span class="hs-bn-ic">${navIc('add')}</span><span>บันทึกใหม่</span></button>
                 ${item('registry', 'หม้อแปลง', "TRUI.openRegistry('all')", a)}
                 ${item('settings', 'ตั้งค่า', 'TRUI.openSettings()', a)}

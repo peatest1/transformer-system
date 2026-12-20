@@ -222,9 +222,11 @@
                 if (t._due && t._due.daysLeft < 0) return { txt: 'เกินวาระ ' + (-t._due.daysLeft) + ' วัน', warn: true };
                 return { txt: 'ครบวาระ ' + thDate(t._due && t._due.nextDue) };
             case 'notified': {
-                if (!t.noticeSentAt) return { txt: 'รอการตอบรับ' };
-                const d = C.daysBetween(t.noticeSentAt, today);
-                return followUp(t, today) ? { txt: `แจ้ง ${thDate(t.noticeSentAt)} · ครบ 3 เดือน ตามซ้ำ`, warn: true } : { txt: `แจ้ง ${thDate(t.noticeSentAt)} (${d} วัน)` };
+                if (!t.noticeSentAt) return { txt: 'รอการตอบรับ (ไม่มีวันที่แจ้ง)' };
+                const d = Math.max(0, C.daysBetween(t.noticeSentAt, today));
+                return followUp(t, today)
+                    ? { txt: `แจ้ง ${thDate(t.noticeSentAt)} · แจ้งแล้ว ${d} วัน · ครบ 3 เดือน แจ้งซ้ำได้`, warn: true }
+                    : { txt: `แจ้ง ${thDate(t.noticeSentAt)} · แจ้งแล้ว ${d} วัน (อีก ${FOLLOW_UP_DAYS - d} วันแจ้งซ้ำได้)` };
             }
             case 'accepted': return { txt: t.acceptedAt ? 'ตอบรับ ' + thDate(t.acceptedAt) : 'ตอบรับแล้ว' };
             case 'sched': {
@@ -287,8 +289,7 @@
         if (view.stage !== 'all' && !inScope.includes(view.stage)) view.stage = 'all';
         const shown = view.stage === 'all' ? inScope : [view.stage];
         const d = myDept();
-        const note = !d && !isAdmin()
-            ? '<p class="role-note">ยังไม่ได้กำหนดแผนก ดูงานได้อย่างเดียว แจ้งผู้ดูแลระบบให้กำหนดแผนกให้</p>' : '';
+        const note = '';
         const scopeChips = d ? `<div class="jb-scope" role="group" aria-label="ขอบเขต">
                 <button type="button" class="${view.scope === 'mine' ? 'active' : ''}" aria-pressed="${view.scope === 'mine'}" onclick="TRJobs.setScope('mine')">งานของ ${DEPT[d]}</button>
                 <button type="button" class="${view.scope === 'all' ? 'active' : ''}" aria-pressed="${view.scope === 'all'}" onclick="TRJobs.setScope('all')">ทั้งหมด</button>
@@ -349,14 +350,18 @@
             const it = g[k];
             if (!it.length) return '';
             if (k === 'due') { const n = it.filter(t => t._due && t._due.daysLeft < 0).length; return n ? { t: `เกินวาระ ${n} ลูก`, w: true } : ''; }
-            if (k === 'notified') { const n = it.filter(t => followUp(t, today)).length; return n ? { t: `ครบ 3 เดือน ต้องตามซ้ำ ${n} ราย`, w: true } : ''; }
+            if (k === 'notified') {
+                const n = it.filter(t => followUp(t, today)).length;
+                if (n) return { t: `ครบ 3 เดือน ต้องแจ้งซ้ำ ${n} ราย`, w: true };
+                const old = it.map(t => t.noticeSentAt || '').filter(Boolean).sort()[0];
+                return old ? { t: `นานสุด แจ้งแล้ว ${C.daysBetween(old, today)} วัน` } : '';
+            }
             if (k === 'sched') { const nx = it.find(t => t.appointDate >= today); return nx ? { t: 'นัดถัดไป ' + thDate(nx.appointDate, true) } : ''; }
             if (k === 'accepted') { return { t: 'ผบส. ส่งมาล่าสุด ' + thDate(it.map(t => t.acceptedAt || '').sort().pop() || '') }; }
             if (k === 'unpaid') return { t: 'ไม่บังคับ' };
             return '';
         };
-        body.innerHTML = `${!d && !isAdmin() ? '<p class="role-note">ยังไม่ได้กำหนดแผนก แจ้งผู้ดูแลระบบ</p>' : ''}
-            <ul class="jb-home">${keys.map(k => {
+        body.innerHTML = `<ul class="jb-home">${keys.map(k => {
                 const s = sub(k);
                 return `<li><button type="button" onclick="TRJobs.open('${k}')">
                     <span class="jb-home-n ${g[k].length ? 'jb-' + STAGES[k].owner : 'zero'}">${g[k].length}</span>

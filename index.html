@@ -37,10 +37,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&family=Kanit:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=40">
-    <link rel="stylesheet" href="transformers.css?v=40">
-    <link rel="stylesheet" href="letters.css?v=40">
-    <link rel="stylesheet" href="meeting.css?v=40">
+    <link rel="stylesheet" href="styles.css?v=41">
+    <link rel="stylesheet" href="transformers.css?v=41">
+    <link rel="stylesheet" href="letters.css?v=41">
+    <link rel="stylesheet" href="meeting.css?v=41">
 
     <!-- ===== PWA ===== -->
     <link rel="manifest" href="manifest.json">
@@ -716,8 +716,8 @@
             <button type="button" class="tr-btn tr-btn-ghost tr-back" onclick="TRUI.backHome()">‹ หน้าแรก</button>
             <h1>หม้อแปลง</h1>
             <div class="tr-page-actions">
-                <button type="button" class="tr-btn" onclick="TRLetters.openNoticeBulk()" title="เลือกผู้ใช้ไฟ/CA ที่จะออกหนังสือแจ้งวาระ">ออกหนังสือแจ้งวาระ</button>
-                <button type="button" class="tr-btn" onclick="TRLetters.openCover()" title="เลือกบันทึกการบำรุงรักษา 1 หรือหลายเครื่อง แล้วออกใบปะหน้าแจ้งค่าใช้จ่าย">ใบปะหน้าค่าใช้จ่าย</button>
+                <button type="button" class="tr-btn only-pbs" onclick="TRLetters.openNoticeBulk()" title="เลือกผู้ใช้ไฟ/CA ที่จะออกหนังสือแจ้งวาระ">ออกหนังสือแจ้งวาระ</button>
+                <button type="button" class="tr-btn only-pmt" onclick="TRLetters.openCover()" title="เลือกบันทึกการบำรุงรักษา 1 หรือหลายเครื่อง แล้วออกใบปะหน้าแจ้งค่าใช้จ่าย">ใบปะหน้าค่าใช้จ่าย</button>
             </div>
         </header>
         <div class="tr-page-body">
@@ -867,7 +867,7 @@
                 <span class="close-modal" id="close-history">&times;</span>
             </div>
             <div class="modal-body">
-                <div class="history-tools"><button type="button" class="tr-btn tr-btn-primary" onclick="TRLetters.openCover()">พิมพ์ใบปะหน้าค่าใช้จ่าย (เลือกได้หลายเครื่อง)</button>
+                <div class="history-tools only-pmt"><button type="button" class="tr-btn tr-btn-primary" onclick="TRLetters.openCover()">พิมพ์ใบปะหน้าค่าใช้จ่าย (เลือกได้หลายเครื่อง)</button>
                     <span class="tr-muted">ปุ่มปริ้นในตาราง = พิมพ์เฉพาะบันทึกผลการบำรุงรักษา</span></div>
                 <div class="history-filter">
                     <input type="search" id="history-search" placeholder="ค้นหา PEA, CA, ชื่อผู้ใช้ไฟ, สถานที่..." oninput="filterHistory()" autocomplete="off">
@@ -897,15 +897,15 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
     <!-- Chart.js for statistics -->
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
-    <script src="firebase-config.js?v=40"></script>
-    <script src="script.js?v=40"></script>
-    <script src="transformers-core.js?v=40"></script>
-    <script src="transformers-ui.js?v=40"></script>
-    <script src="letters.js?v=40"></script>
-    <script src="meeting.js?v=40"></script>
-    <script src="storage.js?v=40"></script>
-    <script src="photos.js?v=40"></script>
-    <script src="roles.js?v=40"></script>
-    <script src="jobs.js?v=40"></script>
+    <script src="firebase-config.js?v=41"></script>
+    <script src="script.js?v=41"></script>
+    <script src="transformers-core.js?v=41"></script>
+    <script src="transformers-ui.js?v=41"></script>
+    <script src="letters.js?v=41"></script>
+    <script src="meeting.js?v=41"></script>
+    <script src="storage.js?v=41"></script>
+    <script src="photos.js?v=41"></script>
+    <script src="roles.js?v=41"></script>
+    <script src="jobs.js?v=41"></script>
 </body>
 </html>

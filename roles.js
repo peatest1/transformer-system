@@ -11,6 +11,11 @@
     // เลือกตอนสมัคร (users/{uid}.dept) · ผู้ดูแลเปลี่ยนให้ได้ (roles/{uid}.dept มาก่อน)
     const DEPT = { pbs: 'ผบส.', pmt: 'ผมต.' };
     const DEPT_FULL = { pbs: 'ผบส. · บริการและลูกค้าสัมพันธ์', pmt: 'ผมต. · มิเตอร์และหม้อแปลง' };
+    // ผู้ดูแลกำหนดไว้ (มีคีย์ dept ในเอกสารสิทธิ์ แม้เป็น "ไม่เลือก") มาก่อนค่าที่เลือกตอนสมัคร
+    function effDept(rd, ud) {
+        if (rd && Object.prototype.hasOwnProperty.call(rd, 'dept')) return DEPT[rd.dept] ? rd.dept : null;
+        return ud && DEPT[ud.dept] ? ud.dept : null;
+    }
 
     // state.mode: 'admin' | 'member' | 'legacy' (กฎ Firestore ยังไม่อัปเดต → เปิดทุกเมนูเหมือนเดิม)
     const state = { uid: null, mode: null, locked: null, dept: null };
@@ -18,7 +23,11 @@
     function me() { try { return JSON.parse(localStorage.getItem('pea_current_user') || '{}'); } catch (e) { return {}; } }
     function apply() {
         const admin = state.mode === 'admin' || state.mode === 'legacy';
-        document.documentElement.classList.toggle('is-admin', admin);
+        const h = document.documentElement;
+        h.classList.toggle('is-admin', admin);
+        // แบ่งหน้าที่: ผบส. ไม่เห็นปุ่มของ ผมต. และกลับกัน (ผู้ดูแล / ยังไม่มีแผนก = เห็นทุกอย่าง)
+        h.classList.toggle('dept-pbs', !admin && state.dept === 'pbs');
+        h.classList.toggle('dept-pmt', !admin && state.dept === 'pmt');
         renderProfile();
     }
     // ใช้ค่าที่จำไว้ก่อน กันเมนูกะพริบตอนเปิดแอป
@@ -28,6 +37,9 @@
         if (c) { state.uid = u.uid; state.mode = c; document.documentElement.classList.toggle('is-admin', c === 'admin' || c === 'legacy'); }
         const d = u.uid && localStorage.getItem('pea_dept_' + u.uid);
         if (d) state.dept = d;
+        const adm = c === 'admin' || c === 'legacy';
+        document.documentElement.classList.toggle('dept-pbs', !adm && d === 'pbs');
+        document.documentElement.classList.toggle('dept-pmt', !adm && d === 'pmt');
     })();
 
     async function refresh() {
@@ -46,7 +58,7 @@
             state.mode = rd.role === 'admin' ? 'admin' : 'member';
             state.locked = lock.exists;
             const ud = (u && u.exists && u.data()) || {};
-            state.dept = DEPT[rd.dept] ? rd.dept : (DEPT[ud.dept] ? ud.dept : null);
+            state.dept = effDept(rd, ud);
         } catch (e) {
             if (e && /permission/i.test(e.code || e.message || '')) { state.mode = 'legacy'; state.locked = null; }
             else if (!state.mode) state.mode = 'member';      // ออฟไลน์: ใช้ค่าที่จำไว้
@@ -58,10 +70,18 @@
         return state.mode;
     }
     const isAdmin = () => state.mode === 'admin' || state.mode === 'legacy';
-    const dept = () => state.dept;
-    // ทำขั้นของแผนกนี้ได้ไหม (ผู้ดูแลทำแทนได้ทุกแผนก)
-    const canAct = owner => isAdmin() || (!!state.dept && state.dept === owner);
+    // แผนกที่ใช้แบ่งหน้าที่ (ผู้ดูแล = null คือดูและทำได้ทุกแผนก)
+    const dept = () => isAdmin() ? null : state.dept;
+    // ทำขั้นของแผนกนี้ได้ไหม: ผู้ดูแล และคนที่ยังไม่มีแผนก ทำได้ทุกขั้น
+    const canAct = owner => isAdmin() || !state.dept || state.dept === owner;
 
+    // เมนูเฉพาะแผนก: กันเปิดผ่านทางอื่นด้วย (นอกจากซ่อนปุ่ม)
+    function deptGuard(owner, fn) {
+        return function () {
+            if (!canAct(owner)) { alert(`เมนูนี้สำหรับแผนก ${DEPT[owner]}`); return; }
+            return fn.apply(this, arguments);
+        };
+    }
     function guard(fn) {
         return function () {
             if (!isAdmin()) { alert('เมนูนี้สำหรับผู้ดูแลระบบเท่านั้น'); return; }
@@ -75,8 +95,7 @@
         if (!box) return;
         if (!state.mode) { box.innerHTML = ''; return; }
         let html = `<span class="role-pill role-${state.mode === 'legacy' ? 'admin' : state.mode}">${state.mode === 'member' ? LABEL.member : LABEL.admin}</span>` +
-            (state.dept ? `<span class="role-pill role-dept">${DEPT_FULL[state.dept]}</span>` : '');
-        if (!state.dept && state.mode === 'member') html += `<p class="role-note">ยังไม่ได้กำหนดแผนก แจ้งผู้ดูแลระบบให้กำหนดให้</p>`;
+            (state.mode === 'member' && state.dept ? `<span class="role-pill role-dept">${DEPT_FULL[state.dept]}</span>` : '');
         if (state.mode === 'legacy') {
             html += `<p class="role-note">ยังไม่ได้อัปเดต Firestore Rules</p>`;
         } else if (state.mode === 'member' && state.locked === false) {
@@ -132,18 +151,20 @@
             const [us, rs] = await Promise.all([db.collection('users').get(), db.collection('roles').get()]);
             const roles = {}, rdept = {};
             rs.docs.forEach(d => { const x = d.data() || {}; roles[d.id] = x.role; rdept[d.id] = x.dept; });
-            const deptOf = u => DEPT[rdept[u.uid]] ? rdept[u.uid] : (DEPT[u.dept] ? u.dept : '');
+            const rdocs = {};
+            rs.docs.forEach(d => { rdocs[d.id] = d.data() || {}; });
+            const deptOf = u => effDept(rdocs[u.uid], u) || '';
             const list = us.docs.map(d => Object.assign({ uid: d.id }, d.data()))
                 .sort((a, b) => ((roles[b.uid] === 'admin') - (roles[a.uid] === 'admin')) || String(a.name || '').localeCompare(String(b.name || ''), 'th'));
             body.innerHTML = `<div class="role-list">${list.map(u => `
                     <div class="role-row">
                         <div class="role-who"><strong>${esc(u.name || 'ไม่ระบุชื่อ')}${u.uid === state.uid ? ' <em>(คุณ)</em>' : ''}</strong>
                             <span>${esc([u.position, u.email].filter(Boolean).join(' · '))}</span></div>
-                        <select data-dept="${esc(u.uid)}" aria-label="แผนก" class="${deptOf(u) ? '' : 'role-missing'}">
-                            <option value="" ${deptOf(u) ? '' : 'selected'} disabled>เลือกแผนก</option>
+                        ${roles[u.uid] === 'admin' ? '<span class="role-all">ทุกแผนก</span>' : `<select data-dept="${esc(u.uid)}" aria-label="แผนก">
                             <option value="pbs" ${deptOf(u) === 'pbs' ? 'selected' : ''}>${DEPT.pbs}</option>
                             <option value="pmt" ${deptOf(u) === 'pmt' ? 'selected' : ''}>${DEPT.pmt}</option>
-                        </select>
+                            <option value="" ${deptOf(u) ? '' : 'selected'}>ไม่เลือก</option>
+                        </select>`}
                         <select data-uid="${esc(u.uid)}" aria-label="สิทธิ์" ${u.uid === state.uid ? 'disabled title="เปลี่ยนสิทธิ์ตัวเองไม่ได้ (กันไม่ให้ระบบไม่มีผู้ดูแล)"' : ''}>
                             <option value="member" ${roles[u.uid] === 'admin' ? '' : 'selected'}>${LABEL.member}</option>
                             <option value="admin" ${roles[u.uid] === 'admin' ? 'selected' : ''}>${LABEL.admin}</option>
@@ -158,6 +179,7 @@
                     // ใช้ merge เพื่อไม่ให้แผนกที่ผู้ดูแลกำหนดไว้หายไป
                     await ref.set({ role, by: state.uid, at: Date.now() }, { merge: true });
                     if (window.TRUI && TRUI.toast) TRUI.toast('บันทึกสิทธิ์แล้ว');
+                    openMembers();
                 } catch (e) {
                     alert('บันทึกไม่สำเร็จ: ' + e.message);
                     sel.value = role === 'admin' ? 'member' : 'admin';
@@ -172,7 +194,6 @@
                         if (uid === state.uid) await db.collection('users').doc(uid).set({ dept: d }, { merge: true });
                         else await db.collection('roles').doc(uid).set({ dept: d, by: state.uid, at: Date.now() }, { merge: true });
                         prev = d;
-                        sel.classList.remove('role-missing');
                         if (uid === state.uid) refresh();
                         if (window.TRUI && TRUI.toast) TRUI.toast('บันทึกแผนกแล้ว');
                     } catch (e) {
@@ -193,7 +214,7 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
 
-    window.TRRoles = { refresh, isAdmin, dept, canAct, DEPT, DEPT_FULL, openMembers: guard(openMembers), guard, state };
+    window.TRRoles = { refresh, isAdmin, dept, canAct, deptGuard, DEPT, DEPT_FULL, openMembers: guard(openMembers), guard, state };
 })();
 
 // เมนูผู้ดูแล: กันเปิดผ่านทางอื่นด้วย (นอกจากซ่อนปุ่ม)
@@ -201,4 +222,13 @@
     if (!window.TRRoles) return;
     if (window.TRStorage && TRStorage.open) TRStorage.open = TRRoles.guard(TRStorage.open);
     if (window.TRPhotos && TRPhotos.openSettings) TRPhotos.openSettings = TRRoles.guard(TRPhotos.openSettings);
+    // แบ่งหน้าที่ตามแผนก: ผบส. = แจ้งวาระ · ผมต. = บันทึกบำรุงรักษา / แจ้งค่าใช้จ่าย
+    const G = TRRoles.deptGuard;
+    if (window.TRLetters) {
+        ['openNotice', 'openNoticeBulk'].forEach(k => { if (TRLetters[k]) TRLetters[k] = G('pbs', TRLetters[k]); });
+        ['openCompletion', 'openCover'].forEach(k => { if (TRLetters[k]) TRLetters[k] = G('pmt', TRLetters[k]); });
+    }
+    if (window.TRUI && TRUI.startMaintenance) TRUI.startMaintenance = G('pmt', TRUI.startMaintenance);
+    if (typeof window.newRecordClick === 'function') window.newRecordClick = G('pmt', window.newRecordClick);
+    if (typeof window.deleteHistoryRecord === 'function') window.deleteHistoryRecord = G('pmt', window.deleteHistoryRecord);
 })();

@@ -280,6 +280,7 @@
     function renderFollow() {
         const box = $('tr-follow');
         if (!box) return;
+        if (window.TRJobs) { TRJobs.renderHome(); return; }   // งานของฉัน (jobs.js)
         const { cover, notice, today } = followLists(state.list);
         const li = (t, pill, cls, action) => `<li class="${action ? 'has-act' : ''}" onclick="TRUI.openDetail('${esc(t.id)}')">
                 <div class="tr-mini-main"><strong>${esc(t.name || t.location || 'ไม่ระบุชื่อ')}</strong>
@@ -359,7 +360,7 @@
         // ปิดหน้าต่าง (modal) ที่ค้างอยู่ทุกครั้งที่เปลี่ยนหน้า
         document.querySelectorAll('.tr-modal.show').forEach(m => m.classList.remove('show'));
         if (which !== currentPage) { prevPage = currentPage; currentPage = which; }
-        ['home-page', 'form-page', 'registry-page', 'letter-page', 'settings-page'].forEach(id => {
+        ['home-page', 'form-page', 'registry-page', 'letter-page', 'settings-page', 'jobs-page'].forEach(id => {
             const el = $(id);
             if (el) el.style.display = id === which ? 'block' : 'none';
         });
@@ -566,6 +567,8 @@
             ${isNew ? '' : `<button type="button" class="tr-btn tr-btn-danger" onclick="TRUI.remove('${esc(t.id)}')">ลบออกจากทะเบียน</button>`}
             <button type="button" class="tr-btn tr-btn-ghost" onclick="TRUI.closeModal('tr-detail-modal')">ปิด</button>`;
         m.classList.add('show');
+        m.dataset.id = isNew ? '' : t.id;
+        if (!isNew && window.TRJobs) TRJobs.decorateDetail(t);
         if (!isNew && t.peaNo) loadRecordHistory(t.peaNo);
     }
 
@@ -1163,26 +1166,52 @@
         lastTouchEnd = now;
     }, { passive: false });
 
-    // ---------- แถบเมนูล่าง (มือถือ) ใช้ร่วมกันหน้าทะเบียน / ตั้งค่า ----------
+    // ---------- เมนูหลัก: หน้าแรก / งาน / หม้อแปลง / ตั้งค่า + บันทึกใหม่ (PC และมือถือเหมือนกัน) ----------
     const NAV_IC = {
         home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/>',
-        registry: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
-        history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-        settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'
+        jobs: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>',
+        registry: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+        settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+        add: '<path d="M12 5v14M5 12h14"/>'
     };
+    const NAV = [
+        ['home', 'หน้าแรก', 'TRUI.backHome()'],
+        ['jobs', 'งาน', 'TRJobs.open()'],
+        ['registry', 'หม้อแปลง', "TRUI.openRegistry('all')"],
+        ['settings', 'ตั้งค่า', 'TRUI.openSettings()']
+    ];
+    const navIc = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${NAV_IC[k]}</svg>`;
+    function topLinks(a) {
+        return NAV.map(([k, label, fn]) => `<button type="button" class="hs-tab ${a === k ? 'active' : ''}" ${a === k ? 'aria-current="page"' : ''}
+                onclick="${a === k && k === 'home' ? "window.scrollTo({top:0,behavior:'smooth'})" : fn}">${navIc(k)} ${label}</button>`).join('') +
+            `<button type="button" class="hs-navlink emph" onclick="newRecordClick()">${navIc('add')} บันทึกใหม่</button>`;
+    }
     function renderNavSlots() {
-        const item = (key, label, onclick, active) => `<button type="button" class="hs-bn-item ${active === key ? 'active' : ''}" onclick="${onclick}">
-            <span class="hs-bn-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${NAV_IC[key]}</svg></span><span>${label}</span></button>`;
+        const item = (key, label, onclick, active) => `<button type="button" class="hs-bn-item ${active === key ? 'active' : ''}" ${active === key ? 'aria-current="page"' : ''} onclick="${onclick}">
+            <span class="hs-bn-ic">${navIc(key)}</span><span>${label}</span></button>`;
         document.querySelectorAll('.tr-nav-slot').forEach(slot => {
             const a = slot.dataset.active;
-            slot.innerHTML = `<nav class="hs-bottomnav">
+            slot.innerHTML = `<nav class="hs-bottomnav" aria-label="เมนูหลัก">
                 ${item('home', 'หน้าแรก', a === 'home' ? "window.scrollTo({top:0,behavior:'smooth'})" : 'TRUI.backHome()', a)}
-                ${item('registry', 'ทะเบียน', "TRUI.openRegistry('all')", a)}
+                ${item('jobs', 'งาน', 'TRJobs.open()', a)}
                 <button type="button" class="hs-bn-item hs-bn-add" onclick="newRecordClick()" aria-label="บันทึกข้อมูลใหม่">
-                    <span class="hs-bn-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>บันทึกใหม่</span></button>
-                ${item('history', 'ประวัติ', 'showHistory()', a)}
+                    <span class="hs-bn-ic">${navIc('add')}</span><span>บันทึกใหม่</span></button>
+                ${item('registry', 'หม้อแปลง', "TRUI.openRegistry('all')", a)}
                 ${item('settings', 'ตั้งค่า', 'TRUI.openSettings()', a)}
             </nav>`;
+        });
+        // หน้าแรก: เมนูในแถบหัว
+        document.querySelectorAll('.tr-top-links').forEach(nav => { nav.innerHTML = topLinks(nav.dataset.active); });
+        // หน้าอื่น (PC): แถบหัวแบบเดียวกับหน้าแรก
+        const u = JSON.parse(localStorage.getItem('pea_current_user') || '{}');
+        const logo = document.querySelector('#home-page .hs-logo');
+        document.querySelectorAll('.tr-desk-top').forEach(el => {
+            el.innerHTML = `<header class="hs-topbar">
+                <div class="hs-brand" role="button" tabindex="0" title="หน้าแรก" onclick="TRUI.backHome()">${logo ? logo.outerHTML : ''}<div class="hs-brand-text"><strong>ระบบบำรุงรักษาหม้อแปลง</strong><span>PEA Transformer Maintenance System</span></div></div>
+                <nav class="hs-navlinks" aria-label="เมนูหลัก">${topLinks(el.dataset.active)}</nav>
+                <div class="hs-user" role="button" tabindex="0" title="ตั้งค่าผู้ใช้" onclick="TRUI.openSettings()">
+                    <div class="hs-user-text"><div class="hs-user-name">${esc(u.name || '-')}</div><div class="hs-user-pos">${esc(u.position || '')}</div></div></div>
+            </header>`;
         });
     }
 
@@ -1281,9 +1310,10 @@
         // ใช้โดย letters.js
         load: loadTransformers, find: findById, data: () => state.list, save: saveTransformer, visible: filtered,
         getConfig, setConfig, contactOf, isWarranty, toast, followLists,
-        backLabel: () => prevPage === 'registry-page' ? 'หน้าทะเบียน' : 'หน้าแรก',
+        backLabel: () => prevPage === 'registry-page' ? 'หน้าทะเบียน' : prevPage === 'jobs-page' ? 'หน้างาน' : 'หน้าแรก',
         back: () => {
             if (prevPage === 'registry-page') openRegistry();
+            else if (prevPage === 'jobs-page' && window.TRJobs) TRJobs.open(TRJobs.currentStage && TRJobs.currentStage());
             else if (typeof window.showHomePage === 'function') window.showHomePage(); else showPage('home-page');
         },
         openSettings, editName,

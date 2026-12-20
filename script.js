@@ -28,7 +28,7 @@ function showHomePage() {
     if (h) h.style.display = 'block';
     if (f) f.style.display = 'none';
     if (r) r.style.display = 'none';
-    ['settings-page', 'letter-page'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+    ['settings-page', 'letter-page', 'jobs-page'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
     window.scrollTo(0, 0);
     
     // โหลด stats เมื่อไปหน้า HOME
@@ -50,6 +50,8 @@ function goToForm() {
     if (h) h.style.display = 'none';
     if (f) f.style.display = 'block';
     if (r) r.style.display = 'none';
+    ['settings-page', 'letter-page', 'jobs-page'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+    document.querySelectorAll('.tr-modal.show').forEach(m => m.classList.remove('show'));
     window.scrollTo(0, 0);
     
     // รีเซท form ไปหน้า 1

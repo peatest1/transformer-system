@@ -134,6 +134,13 @@
             font-size: 0.9rem;
         }
 
+        .dept-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+        .dept-pick label { display: flex; align-items: center; gap: 0.5rem; margin: 0; padding: 0.6rem 0.75rem; border: 2px solid #E8D2B0; border-radius: 8px; background: rgba(255,255,255,0.8); cursor: pointer; font-weight: 400; line-height: 1.25; }
+        .dept-pick label strong { display: block; font-size: 0.95rem; }
+        .dept-pick label small { display: block; font-size: 0.72rem; color: #666; }
+        .dept-pick input { width: auto; margin: 0; accent-color: #3D2352; }
+        .dept-pick label:has(input:checked) { border-color: #3D2352; background: #fff; box-shadow: 0 0 0 3px rgba(61,35,82,0.1); }
+
         .form-group {
             margin-bottom: 1rem;
         }
@@ -456,6 +463,15 @@
                     </div>
 
                     <div class="form-group">
+                        <label id="registerDeptLabel">แผนก</label>
+                        <div class="dept-pick" role="radiogroup" aria-labelledby="registerDeptLabel">
+                            <label><input type="radio" name="registerDept" value="pbs"><span><strong>ผบส.</strong><small>บริการและลูกค้าสัมพันธ์</small></span></label>
+                            <label><input type="radio" name="registerDept" value="pmt"><span><strong>ผมต.</strong><small>มิเตอร์และหม้อแปลง</small></span></label>
+                        </div>
+                        <div class="error-msg" id="registerDeptError"></div>
+                    </div>
+
+                    <div class="form-group">
                         <label><svg style="width:18px; height:18px; margin-right:8px; vertical-align:-4px; flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="#A8752E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><polyline points="2 7 12 13 22 7"></polyline></svg>ที่อยู่อีเมล</label>
                         <input type="email" id="registerEmail" placeholder="example@email.com" required>
                         <div class="error-msg" id="registerEmailError"></div>
@@ -591,6 +607,8 @@
 
             const name = document.getElementById('registerName').value;
             const position = document.getElementById('registerPosition').value;
+            const deptEl = document.querySelector('input[name="registerDept"]:checked');
+            const dept = deptEl ? deptEl.value : '';
             const email = document.getElementById('registerEmail').value;
             const password = document.getElementById('registerPassword').value;
             const confirm = document.getElementById('registerConfirm').value;
@@ -604,6 +622,11 @@
 
             if (position.length < 2) {
                 showError('registerPositionError', 'กรุณาใส่ตำแหน่ง');
+                isValid = false;
+            }
+
+            if (!dept) {
+                showError('registerDeptError', 'กรุณาเลือกแผนก');
                 isValid = false;
             }
 
@@ -636,7 +659,7 @@
                     const user = userCredential.user;
 
                     // Generate OTP
-                    registrationData = { name, position, email, password, uid: user.uid };
+                    registrationData = { name, position, dept, email, password, uid: user.uid };
                     currentOTP = generateOTP();
 
                     // Send OTP Email
@@ -707,6 +730,7 @@
                     email: registrationData.email,
                     name: registrationData.name,
                     position: registrationData.position,
+                    dept: registrationData.dept,
                     uid: user.uid,
                     emailVerified: true  // ← ✅ ยืนยันแล้ว
                 }));
@@ -717,6 +741,7 @@
                     await db.collection('users').doc(user.uid).set({
                         name: registrationData.name,
                         position: registrationData.position,
+                        dept: registrationData.dept,
                         email: registrationData.email
                     }, { merge: true });
                 } catch (err) {

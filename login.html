@@ -230,6 +230,20 @@
             color: rgba(255, 255, 255, 0.9);
         }
 
+
+        .fp-modal { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(36,27,46,0.55); padding: 1rem; align-items: center; justify-content: center; }
+        .fp-modal.show { display: flex; }
+        .fp-box { position: relative; background: #fff; border-radius: 18px; width: 100%; max-width: 400px; padding: 1.6rem 1.4rem 1.3rem; box-shadow: 0 12px 40px rgba(0,0,0,0.25); }
+        .fp-box h3 { margin: 0 0 0.4rem; color: #3D2352; font-size: 1.25rem; }
+        .fp-x { position: absolute; top: 0.6rem; right: 0.8rem; border: 0; background: none; font-size: 1.6rem; line-height: 1; color: #8A8191; cursor: pointer; }
+        .fp-sub { margin: 0 0 0.9rem; font-size: 0.92rem; color: #6B6375; line-height: 1.6; }
+        .fp-ok { margin: 0.2rem 0 0.5rem; font-size: 1rem; color: #2F6B45; font-weight: 600; word-break: break-all; }
+        .fp-box input { width: 100%; box-sizing: border-box; padding: 0.75rem 0.9rem; border: 1.5px solid #D9D0DE; border-radius: 10px; font: inherit; font-size: 1rem; }
+        .fp-box input:focus { outline: none; border-color: #E0A268; }
+        .fp-msg { min-height: 1.2rem; margin: 0.4rem 0 0.6rem; font-size: 0.88rem; }
+        .fp-msg.err { color: #B23A2E; }
+        .fp-box .submit-btn { margin-top: 0.2rem; }
+        .fp-box .submit-btn:disabled { opacity: 0.6; cursor: wait; }
         .forgot-link {
             text-align: right;
             margin-bottom: 1rem;
@@ -442,6 +456,26 @@
         </div>
     </div>
 
+
+    <!-- ลืมรหัสผ่าน -->
+    <div id="fp-modal" class="fp-modal" role="dialog" aria-modal="true" aria-labelledby="fp-title" onclick="if (event.target === this) closeForgot()">
+        <div class="fp-box">
+            <button type="button" class="fp-x" aria-label="ปิด" onclick="closeForgot()">&times;</button>
+            <h3 id="fp-title">ลืมรหัสผ่าน</h3>
+            <form id="fp-form" onsubmit="sendReset(event)" novalidate>
+                <p class="fp-sub">กรอกอีเมลที่ใช้สมัคร ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปให้</p>
+                <input type="email" id="fp-email" placeholder="example@email.com" autocomplete="email" required>
+                <div id="fp-msg" class="fp-msg" role="alert"></div>
+                <button type="submit" id="fp-send" class="submit-btn">ส่งลิงก์ตั้งรหัสผ่านใหม่</button>
+            </form>
+            <div id="fp-done" style="display:none">
+                <p class="fp-ok">ส่งลิงก์ไปที่ <b id="fp-sent-to"></b> แล้ว</p>
+                <p class="fp-sub">เปิดอีเมลแล้วกดลิงก์เพื่อตั้งรหัสผ่านใหม่ (ถ้าไม่เจอ ลองดูในโฟลเดอร์ Spam / จดหมายขยะ) จากนั้นกลับมาเข้าสู่ระบบด้วยรหัสผ่านใหม่</p>
+                <button type="button" class="submit-btn" onclick="closeForgot()">กลับไปเข้าสู่ระบบ</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // Firebase Config
         const firebaseConfig = {
@@ -546,10 +580,47 @@
             });
         }
 
+        // ===== ลืมรหัสผ่าน: Firebase ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมล =====
         function showForgotPassword(e) {
             e.preventDefault();
-            alert('ต้องการปรับปรุงฟีเจอร์นี้ในอนาคต');
+            const m = document.getElementById('fp-modal');
+            document.getElementById('fp-email').value = document.getElementById('loginEmail').value.trim();
+            document.getElementById('fp-msg').className = 'fp-msg';
+            document.getElementById('fp-msg').textContent = '';
+            document.getElementById('fp-form').style.display = '';
+            document.getElementById('fp-done').style.display = 'none';
+            m.classList.add('show');
+            setTimeout(() => document.getElementById('fp-email').focus(), 50);
         }
+        function closeForgot() { document.getElementById('fp-modal').classList.remove('show'); }
+        async function sendReset(e) {
+            e.preventDefault();
+            const email = document.getElementById('fp-email').value.trim();
+            const msg = document.getElementById('fp-msg');
+            const btn = document.getElementById('fp-send');
+            msg.className = 'fp-msg';
+            if (!isValidEmail(email)) { msg.textContent = 'อีเมลไม่ถูกต้อง'; msg.classList.add('err'); return; }
+            btn.disabled = true; btn.textContent = 'กำลังส่ง...';
+            try {
+                auth.languageCode = 'th';
+                await auth.sendPasswordResetEmail(email);
+                document.getElementById('fp-sent-to').textContent = email;
+                document.getElementById('fp-form').style.display = 'none';
+                document.getElementById('fp-done').style.display = '';
+            } catch (err) {
+                const map = {
+                    'auth/user-not-found': 'ไม่พบบัญชีที่ใช้อีเมลนี้',
+                    'auth/invalid-email': 'อีเมลไม่ถูกต้อง',
+                    'auth/too-many-requests': 'ขอส่งบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่',
+                    'auth/network-request-failed': 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ กรุณาลองใหม่'
+                };
+                msg.textContent = map[err.code] || ('ส่งไม่สำเร็จ: ' + err.message);
+                msg.classList.add('err');
+            } finally {
+                btn.disabled = false; btn.textContent = 'ส่งลิงก์ตั้งรหัสผ่านใหม่';
+            }
+        }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeForgot(); });
 
 
         // ลงทะเบียน Service Worker สำหรับ PWA

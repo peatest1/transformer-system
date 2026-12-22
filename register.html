@@ -481,11 +481,7 @@
 
                     <div class="form-group">
                         <label><svg style="width:18px; height:18px; margin-right:8px; vertical-align:-4px; flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="#A8752E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>รหัสผ่าน</label>
-                        <input type="password" id="registerPassword" placeholder="8+ ตัว (ตัวอักษร+ตัวเลข+สัญลักษณ์)" required onkeyup="checkPasswordStrength()">
-                        <div class="password-strength" id="passwordStrength">
-                            <div class="strength-bar"></div>
-                            <div class="strength-text" id="strengthText"></div>
-                        </div>
+                        <input type="password" id="registerPassword" placeholder="ตั้งได้ตามสะดวก อย่างน้อย 6 ตัว" required>
                         <div class="error-msg" id="registerPasswordError"></div>
                     </div>
 
@@ -561,45 +557,14 @@
             return Math.floor(100000 + Math.random() * 900000).toString();
         }
 
-        function checkPasswordStrength() {
-            const password = document.getElementById('registerPassword').value;
-            const strengthBar = document.getElementById('passwordStrength');
-            const strengthText = document.getElementById('strengthText');
-            const bar = strengthBar.querySelector('.strength-bar');
-
-            strengthBar.classList.add('show');
-
-            let strength = 0;
-            if (password.length >= 8) strength++;
-            if (/[a-z]/.test(password)) strength++;
-            if (/[A-Z]/.test(password)) strength++;
-            if (/[0-9]/.test(password)) strength++;
-            if (/[!@#$%^&*+]/.test(password)) strength++;
-
-            bar.classList.remove('weak', 'medium', 'strong');
-            if (strength < 3) {
-                bar.classList.add('weak');
-                strengthText.textContent = 'อ่อน ⚠️';
-            } else if (strength < 4) {
-                bar.classList.add('medium');
-                strengthText.textContent = 'ปานกลาง ⚡';
-            } else {
-                bar.classList.add('strong');
-                strengthText.textContent = 'แข็งแกร่ง ✓';
-            }
-        }
-
         function isValidEmail(email) {
             const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
             return emailRegex.test(email);
         }
 
+        // รหัสผ่านตั้งได้อิสระ — ขั้นต่ำ 6 ตัวตามที่ Firebase กำหนด
         function isStrongPassword(password) {
-            if (password.length < 8) return { valid: false, msg: 'ต้อง 8 ตัวขึ้นไป' };
-            if (!/[a-z]/.test(password)) return { valid: false, msg: 'ต้องมีตัวอักษรเล็ก' };
-            if (!/[A-Z]/.test(password)) return { valid: false, msg: 'ต้องมีตัวอักษรใหญ่' };
-            if (!/[0-9]/.test(password)) return { valid: false, msg: 'ต้องมีตัวเลข' };
-            if (!/[!@#$%^&*+]/.test(password)) return { valid: false, msg: 'ต้องมีสัญลักษณ์ (!@#$%^&*+)' };
+            if (password.length < 6) return { valid: false, msg: 'รหัสผ่านต้องมีอย่างน้อย 6 ตัว' };
             return { valid: true };
         }
 
@@ -675,6 +640,8 @@
                 .catch((error) => {
                     if (error.code === 'auth/email-already-in-use') {
                         showError('registerEmailError', 'อีเมลนี้ถูกใช้งานแล้ว');
+                    } else if (error.code === 'auth/weak-password' || error.code === 'auth/password-does-not-meet-requirements') {
+                        showError('registerPasswordError', 'Firebase ไม่รับรหัสผ่านนี้ ลองตั้งใหม่ให้ยาวขึ้น');
                     } else {
                         showError('registerEmailError', error.message);
                     }

@@ -26,32 +26,36 @@
         #app-splash .sp-track { position: relative; width: min(240px, 60vw); margin-top: 46px; animation: sp-up .6s .35s ease both; --p: 4; }
         #app-splash .sp-bar { height: 5px; border-radius: 5px; background: rgba(251,248,243,.18); overflow: hidden; }
         #app-splash .sp-bar i { display: block; width: calc(var(--p) * 1%); height: 100%; border-radius: 5px; background: var(--sp-fill, #E0A268); transition: width .5s cubic-bezier(.3,.7,.3,1); }
-        #app-splash .sp-run { position: absolute; bottom: 9px; left: calc(var(--p) * 1%); transform: translateX(-62%); white-space: nowrap; font-size: 26px; line-height: 1;
-            transition: left .5s cubic-bezier(.3,.7,.3,1); animation: sp-bob .5s ease-in-out infinite alternate; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); pointer-events: none; }
-        #app-splash .sp-run .flip { display: inline-block; transform: scaleX(-1); }
-        #app-splash .sp-run .sl { position: relative; display: inline-block; }
-        #app-splash .sp-run .sl b { position: absolute; left: 5px; top: -15px; font-size: 19px; font-weight: 400; }
-        #app-splash .sp-run .rd { margin-left: -3px; font-size: 23px; }
+        /* ตัววิ่งบนแถบ: วาดเป็น SVG · หัวขบวนชิดขวาตามความคืบหน้า ไม่ล้นแถบ */
+        #app-splash .sp-run { position: absolute; bottom: 8px; left: calc(var(--p) * 1%); transform: translateX(calc(var(--p) * -1%)); line-height: 0;
+            transition: left .5s cubic-bezier(.3,.7,.3,1), transform .5s cubic-bezier(.3,.7,.3,1); pointer-events: none; }
+        #app-splash .sp-run svg { display: block; height: 34px; width: auto; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); animation: sp-bob .45s ease-in-out infinite alternate; }
+        #app-splash .sp-run svg.bolt { height: 18px; animation-duration: .8s; }
         #app-splash .sp-msg { font-size: .9rem; color: #CDBFD8; min-height: 1.3em; animation: sp-up .6s .4s ease both; }
-        #app-splash .sp-step { font-size: .78rem; color: #A893B8; margin-top: -6px; }
-        #app-splash .sp-fest { font-family: 'Kanit', Tahoma, sans-serif; font-size: .95rem; color: #F3D9A8; letter-spacing: .02em; animation: sp-up .6s .3s ease both; }
-        #app-splash .sp-fall { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-        #app-splash .sp-fall span { position: absolute; top: -30px; opacity: .8; animation: sp-drop linear infinite; }
-        @keyframes sp-bob { from { transform: translateX(-62%) translateY(0); } to { transform: translateX(-62%) translateY(-3px); } }
-        @keyframes sp-drop { to { transform: translateY(110vh) rotate(160deg); } }
+        /* กวางควบ: สลับท่าขา */
+        .rd-a { animation: sp-leg .32s steps(1) infinite; } .rd-b { animation: sp-leg .32s steps(1) infinite reverse; }
+        .rd2 .rd-a, .rd2 .rd-b { animation-delay: -.16s; }
+        @keyframes sp-leg { 0% { opacity: 1; } 50% { opacity: 0; } }
+        /* มังกร: ลำตัวเป็นคลื่น */
+        .dg-s { animation: sp-wave .9s ease-in-out infinite alternate; transform-box: fill-box; }
+        @keyframes sp-wave { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
+        /* จรวด: ไฟท้ายกระพือ */
+        .rk-fire { transform-origin: 100% 50%; transform-box: fill-box; animation: sp-fire .12s ease-in-out infinite alternate; }
+        @keyframes sp-fire { from { transform: scaleX(.75); } to { transform: scaleX(1.15); } }
+        @keyframes sp-bob { from { transform: translateY(0); } to { transform: translateY(-2px); } }
         @keyframes sp-in { from { opacity: 0; transform: scale(.92); } }
         @keyframes sp-up { from { opacity: 0; transform: translateY(8px); } }
-        @media (prefers-reduced-motion: reduce) { #app-splash *, #app-splash { animation: none !important; transition: none !important; } #app-splash .sp-fall { display: none; } }
+        @media (prefers-reduced-motion: reduce) { #app-splash *, #app-splash { animation: none !important; transition: none !important; } }
     </style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>บันทึกผลการบำรุงรักษาหม้อแปลง</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&family=Kanit:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=48">
-    <link rel="stylesheet" href="transformers.css?v=48">
-    <link rel="stylesheet" href="letters.css?v=48">
-    <link rel="stylesheet" href="meeting.css?v=48">
+    <link rel="stylesheet" href="styles.css?v=50">
+    <link rel="stylesheet" href="transformers.css?v=50">
+    <link rel="stylesheet" href="letters.css?v=50">
+    <link rel="stylesheet" href="meeting.css?v=50">
 
     <!-- ===== PWA ===== -->
     <link rel="manifest" href="manifest.json">
@@ -67,70 +71,99 @@
         <img src="pea-logo-wide-light.png" alt="PEA การไฟฟ้าส่วนภูมิภาค">
         <div class="sp-title">ระบบบำรุงรักษาหม้อแปลง</div>
         <div class="sp-sub">การไฟฟ้าส่วนภูมิภาคสาขาเบตง</div>
-        <div class="sp-fest" hidden></div>
-        <div class="sp-track"><span class="sp-run" aria-hidden="true">⚡</span><div class="sp-bar"><i></i></div></div>
+        <div class="sp-track"><span class="sp-run" aria-hidden="true"></span><div class="sp-bar"><i></i></div></div>
         <div class="sp-msg">กำลังเชื่อมต่อ Firebase...</div>
-        <div class="sp-step"></div>
     </div>
     <script>
         // ===== หน้าโหลดตอนเปิดแอป =====
         // โหลดข้อมูลจริงจาก Firebase ให้ครบที่หน้านี้ (ทะเบียน / ประวัติ / สิทธิ์) แถบเลื่อนตามงานที่เสร็จจริง
         // พอเข้าหน้าแรกก็ใช้งานได้เลย ไม่ต้องรอโหลดต่อ · เน็ตช้า/ออฟไลน์ไม่เกิน 15 วินาที
-        // ตัววิ่งบนแถบเปลี่ยนตามเทศกาล (ลองดูได้ด้วย index.html?fest=xmas | newyear | cny | valentine | songkran)
+        // ตัววิ่งบนแถบเปลี่ยนตามเทศกาล (ลองดูได้ด้วย index.html?fest=xmas | newyear | cny)
         (function () {
             const el = document.getElementById('app-splash');
             if (!el) return;
-            const track = el.querySelector('.sp-track'), msg = el.querySelector('.sp-msg'), stepEl = el.querySelector('.sp-step');
+            const track = el.querySelector('.sp-track'), msg = el.querySelector('.sp-msg');
             const t0 = Date.now();
             let first = true;
             try { first = !sessionStorage.getItem('pea_intro_seen'); sessionStorage.setItem('pea_intro_seen', '1'); } catch (e) {}
             const MIN = first ? 1200 : 0;      // ให้เห็นหน้าโหลดสักแป๊บตอนเปิดแอปครั้งแรก ไม่หน่วงเกินกว่านี้
 
-            // ---------- เทศกาล ----------
-            const CNY = { 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-03', 2031: '01-23', 2032: '02-11' };
+            // ---------- ตัววิ่งตามเทศกาล (วันเทศกาล ±5 วัน · ใกล้วันไหนใช้อันนั้น) ----------
+            const CNY = { 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-03', 2031: '01-23', 2032: '02-11', 2033: '01-31', 2034: '02-19', 2035: '02-08' };
             function festival(d) {
                 const q = (location.search.match(/[?&]fest=([a-z]+)/) || [])[1];
                 if (q) return q;
-                const m = d.getMonth() + 1, day = d.getDate(), y = d.getFullYear();
-                if ((m === 12 && day === 31) || (m === 1 && day <= 7)) return 'newyear';
-                if (m === 12) return 'xmas';
-                if (CNY[y]) {
-                    const [cm, cd] = CNY[y].split('-').map(Number);
-                    const diff = (d - new Date(y, cm - 1, cd)) / 864e5;
-                    if (diff >= -3 && diff <= 5) return 'cny';
-                }
-                if (m === 2 && (day === 13 || day === 14)) return 'valentine';
-                if (m === 4 && day >= 12 && day <= 16) return 'songkran';
-                return '';
+                const y = d.getFullYear(), day0 = new Date(y, d.getMonth(), d.getDate());
+                const list = [];
+                [y - 1, y, y + 1].forEach(Y => {
+                    list.push(['xmas', new Date(Y, 11, 25)], ['newyear', new Date(Y, 0, 1)]);
+                    if (CNY[Y]) { const [m, dd] = CNY[Y].split('-').map(Number); list.push(['cny', new Date(Y, m - 1, dd)]); }
+                });
+                let best = '', bd = 6;
+                list.forEach(([k, at]) => { const diff = Math.abs(Math.round((day0 - at) / 864e5)); if (diff <= 5 && diff < bd) { best = k; bd = diff; } });
+                return best;
             }
-            const now = new Date();
-            const nyBE = (now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear()) + 543;
-            const THEMES = {
-                xmas: { run: '<span class="sl">🛷<b>🎅</b></span><span class="rd flip">🦌</span><span class="rd flip">🦌</span>',
-                        fall: '❄', text: 'Merry Christmas 🎄', fill: 'repeating-linear-gradient(-45deg,#E25B4B 0 6px,#FFF6EC 6px 12px)' },
-                newyear: { run: '🎉', fall: '✨', text: 'สวัสดีปีใหม่ ' + nyBE, fill: 'linear-gradient(90deg,#E0A268,#FFD86B)' },
-                cny: { run: '<span class="flip">🐉</span>', fall: '🧧', text: 'ซินเจียยู่อี่ ซินนี้ฮวดไช้', fill: 'linear-gradient(90deg,#D7332B,#F2C14E)' },
-                valentine: { run: '💘', fall: '❤', text: 'Happy Valentine’s Day', fill: 'linear-gradient(90deg,#E86A8E,#F7B2C4)' },
-                songkran: { run: '<span class="flip">🐘</span>💦', fall: '💧', text: 'สุขสันต์วันสงกรานต์', fill: 'linear-gradient(90deg,#4FB3E8,#9FE0F5)' }
+            const C = '#F6EBDD', G = '#E0A268', R = '#C8372D';
+            // กวาง (หันขวา) · ขาสองท่าสลับกันเป็นท่าควบ
+            const deer = (x, cls, nose) => `<g transform="translate(${x} 0)" class="${cls}">
+                <path d="M23 8 l2.5-5.5 M24.2 5.2 l-2.6-1.4 M25.4 2.5 l-1.6-2.3 M26 8 l3.2-5 M27.6 5.6 l2.6-.8 M28.9 3.6 l.4-2.6" stroke="${G}" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+                <ellipse cx="13" cy="17" rx="10" ry="5.2" fill="${C}"/>
+                <path d="M19 15 Q23 9 25.5 7.5 L28.5 9 Q25 13 23.5 18 Z" fill="${C}"/>
+                <ellipse cx="29" cy="9" rx="4.4" ry="2.8" fill="${C}" transform="rotate(12 29 9)"/>
+                <path d="M25.5 6.8 l-2.6-1.4 l2.4 3 z" fill="${C}"/>
+                <circle cx="29" cy="8.2" r=".7" fill="#3D2352"/>
+                <circle cx="33.2" cy="10" r="${nose ? 1.7 : 1}" fill="${nose ? '#FF4D4D' : '#B98B6A'}"/>
+                <path d="M3.5 15 l-3-1.5" stroke="${C}" stroke-width="2.2" stroke-linecap="round"/>
+                <g class="rd-a" stroke="${C}" stroke-width="2.1" stroke-linecap="round" fill="none">
+                    <path d="M20 20 L25.5 24 L28 23"/><path d="M18 21 L22 27.5"/><path d="M6 20 L1 24 L-1.5 23.5"/><path d="M8 21 L4.5 27.5"/></g>
+                <g class="rd-b" stroke="${C}" stroke-width="2.1" stroke-linecap="round" fill="none">
+                    <path d="M19 21 L20 25.5 L23.5 27"/><path d="M17 21.5 L15.5 28"/><path d="M7 21 L8.5 25.5 L6 28"/><path d="M9.5 21.5 L11 28"/></g>
+            </g>`;
+            const RUN = {
+                xmas: `<svg viewBox="-2 -6 116 36" role="img" aria-label="รถเลื่อนซานต้า">
+                    <path d="M31 10 Q60 15 66 15 L100 14" stroke="${G}" stroke-width=".9" fill="none" opacity=".9"/>
+                    <circle cx="9" cy="8" r="5.5" fill="#8A5A2B"/><path d="M6 3.6 l3 1.4 l3-1.4" stroke="${G}" stroke-width="1" fill="none"/>
+                    <circle cx="18" cy="9.5" r="6.2" fill="${R}"/>
+                    <path d="M15 4 L22.5 3.2 L14.5 -3.5 Z" fill="${R}"/><circle cx="14.3" cy="-3.6" r="1.6" fill="#fff"/>
+                    <rect x="14.6" y="2.6" width="8.6" height="2.2" rx="1.1" fill="#fff"/>
+                    <circle cx="21" cy="6.6" r="2.7" fill="#F2C9A8"/>
+                    <path d="M18.5 7.4 Q21 13.6 24.2 8.4 Q22 9.4 18.5 7.4 Z" fill="#fff"/>
+                    <path d="M22 11 L30.5 9.6" stroke="${R}" stroke-width="2.6" stroke-linecap="round"/><circle cx="31" cy="9.6" r="1.4" fill="#2B2233"/>
+                    <path d="M3 23 L3 13.5 Q3 10 6.5 11 L12 14 L30 15 Q35 15.6 34.5 20 L33 23 Z" fill="${R}" stroke="${G}" stroke-width="1.1"/>
+                    <path d="M8 23 v5 M28 23 v5" stroke="${G}" stroke-width="1.6"/>
+                    <path d="M0 28 H35 Q41 28 40 22.5" stroke="${G}" stroke-width="2" fill="none" stroke-linecap="round"/>
+                    ${deer(44, 'rd1', false)}${deer(78, 'rd2', true)}
+                </svg>`,
+                cny: `<svg viewBox="0 -4 112 34" role="img" aria-label="มังกร">
+                    ${[[6, 2.6], [13, 3.4], [21, 4.2], [30, 5], [39.5, 5.6], [49.5, 6], [59.5, 6.2], [69.5, 6.2]].map(([x, r], i) =>
+                        `<g class="dg-s" style="animation-delay:${(-i * 0.13).toFixed(2)}s"><path d="M${x - r * .6} ${15 - r + .5} L${x} ${15 - r - 4} L${x + r * .6} ${15 - r + .5} Z" fill="${G}"/>
+                         <circle cx="${x}" cy="15" r="${r}" fill="${R}"/><path d="M${x - r * .7} ${15 + r * .35} Q${x} ${15 + r * .9} ${x + r * .7} ${15 + r * .35}" stroke="${G}" stroke-width=".9" fill="none"/>
+                         ${i === 2 || i === 6 ? `<path d="M${x - 1} ${15 + r - .5} l-2 5 l3.5 0" stroke="${G}" stroke-width="1.4" fill="none" stroke-linecap="round"/>` : ''}</g>`).join('')}
+                    <g class="dg-s" style="animation-delay:-1.04s">
+                        <path d="M73 9 L76 2 L79 8.5 L82 1.5 L84.5 8" fill="${G}"/>
+                        <path d="M73 11 Q80 5 90 7 L99 9.5 Q104 11.5 100.5 14.5 L93 15.2 Q97 18 92.5 20.5 L83 20 Q75.5 19.6 73 16.5 Z" fill="${R}"/>
+                        <path d="M84 7.5 Q81 1 76.5 -.5 M88 7.8 Q88.5 1.5 85.5 -1.5" stroke="${G}" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+                        <circle cx="90" cy="10.6" r="1.9" fill="#FFE08A"/><circle cx="90.5" cy="10.6" r=".9" fill="#2B2233"/>
+                        <path d="M99 14.5 Q105 20 110 16.5 M97.5 10 Q103 4.5 110 6" stroke="${G}" stroke-width="1" fill="none" stroke-linecap="round"/>
+                        <path d="M93 15.2 L100.5 14.5" stroke="#fff" stroke-width="1" stroke-dasharray="1.3 1"/>
+                    </g>
+                </svg>`,
+                newyear: `<svg viewBox="0 -2 120 34" role="img" aria-label="จรวดปีใหม่">
+                    <path fill="${G}" d="M6 6 Q17 3 28 6 Q39 9 50 6 L50 26 Q39 29 28 26 Q17 23 6 26 Z">
+                        <animate attributeName="d" dur=".7s" repeatCount="indefinite"
+                            values="M6 6 Q17 3 28 6 Q39 9 50 6 L50 26 Q39 29 28 26 Q17 23 6 26 Z;M6 6 Q17 9 28 6 Q39 3 50 6 L50 26 Q39 23 28 26 Q17 29 6 26 Z;M6 6 Q17 3 28 6 Q39 9 50 6 L50 26 Q39 29 28 26 Q17 23 6 26 Z"/></path>
+                    <text x="28" y="20.5" text-anchor="middle" font-family="Kanit, Tahoma, sans-serif" font-weight="700" font-size="11" fill="#3D2352" letter-spacing="1">HNY</text>
+                    <path d="M50 8 L72 15 M50 24 L72 19" stroke="${C}" stroke-width=".9"/>
+                    <path class="rk-fire" d="M74 12 Q63 17 74 22 Z" fill="#FFB347"/><path class="rk-fire" d="M74 14 Q68 17 74 20 Z" fill="#FFF2B3"/>
+                    <path d="M78 10 L73 2.5 L87 10 Z M78 24 L73 31.5 L87 24 Z" fill="${R}"/>
+                    <path d="M74 10 H102 Q114 17 102 24 H74 Z" fill="${C}"/>
+                    <path d="M102 10 Q114 17 102 24 Z" fill="${R}"/>
+                    <circle cx="94" cy="17" r="3.4" fill="#6FA8E8" stroke="${G}" stroke-width="1.3"/>
+                    <path d="M78 17 H86" stroke="${R}" stroke-width="1.6"/>
+                </svg>`
             };
-            const th = THEMES[festival(now)];
-            if (th) {
-                el.querySelector('.sp-run').innerHTML = th.run;
-                const f = el.querySelector('.sp-fest'); f.textContent = th.text; f.hidden = false;
-                el.style.setProperty('--sp-fill', th.fill);
-                const fall = document.createElement('div');
-                fall.className = 'sp-fall'; fall.setAttribute('aria-hidden', 'true');
-                for (let i = 0; i < 18; i++) {
-                    const p = document.createElement('span');
-                    p.textContent = th.fall;
-                    p.style.left = (Math.random() * 100) + '%';
-                    p.style.fontSize = (9 + Math.random() * 10) + 'px';
-                    p.style.animationDuration = (5 + Math.random() * 6) + 's';
-                    p.style.animationDelay = (-Math.random() * 10) + 's';
-                    fall.appendChild(p);
-                }
-                el.insertBefore(fall, el.firstChild);
-            }
+            const BOLT = `<svg class="bolt" viewBox="0 0 12 18" aria-hidden="true"><path d="M7.5 0 L0.5 10 H5.5 L4 18 L11.5 7 H6.5 Z" fill="#FFD86B"/></svg>`;
+            el.querySelector('.sp-run').innerHTML = RUN[festival(new Date())] || BOLT;
 
             // ---------- โหลดข้อมูลจริง ----------
             const setP = p => track.style.setProperty('--p', Math.max(4, Math.min(100, p)));
@@ -148,8 +181,7 @@
             function show() {
                 const cur = tasks.find(t => !t.done);
                 setP(n / tasks.length * 100);
-                if (cur) { msg.textContent = 'กำลัง' + cur.label + '...'; stepEl.textContent = 'เสร็จแล้ว ' + n + ' จาก ' + tasks.length; }
-                else { msg.textContent = 'พร้อมใช้งาน'; stepEl.textContent = ''; }
+                msg.textContent = cur ? 'กำลัง' + cur.label + '... (' + n + '/' + tasks.length + ')' : 'พร้อมใช้งาน';
             }
             function finish(t) { if (t.done) return; t.done = true; n++; show(); }
             function close() {
@@ -985,15 +1017,15 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
     <!-- Chart.js for statistics -->
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
-    <script src="firebase-config.js?v=48"></script>
-    <script src="script.js?v=48"></script>
-    <script src="transformers-core.js?v=48"></script>
-    <script src="transformers-ui.js?v=48"></script>
-    <script src="letters.js?v=48"></script>
-    <script src="meeting.js?v=48"></script>
-    <script src="storage.js?v=48"></script>
-    <script src="photos.js?v=48"></script>
-    <script src="roles.js?v=48"></script>
-    <script src="jobs.js?v=48"></script>
+    <script src="firebase-config.js?v=50"></script>
+    <script src="script.js?v=50"></script>
+    <script src="transformers-core.js?v=50"></script>
+    <script src="transformers-ui.js?v=50"></script>
+    <script src="letters.js?v=50"></script>
+    <script src="meeting.js?v=50"></script>
+    <script src="storage.js?v=50"></script>
+    <script src="photos.js?v=50"></script>
+    <script src="roles.js?v=50"></script>
+    <script src="jobs.js?v=50"></script>
 </body>
 </html>

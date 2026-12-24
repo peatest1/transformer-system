@@ -709,3 +709,6 @@ html.role-previewing .hs-main, html.role-previewing .tr-page-body { padding-bott
 #tr-follow, .jb-hp, .jb-hp-pane { min-width: 0; max-width: 100%; }
 #tr-follow .tr-mini li { min-width: 0; }
 @media (min-width: 1100px) { .db-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+
+/* พิมพ์: กรอบหน้าฟอร์มสูงเต็มจอ (min-height 100vh) ทำให้มีหน้าว่างหน้าแรกตอนพิมพ์ → ซ่อนทั้งกรอบ (เนื้อหาพิมพ์อยู่ใน #print-container) */
+@media print { #form-page, #home-page, #registry-page, #jobs-page, #settings-page { display: none !important; min-height: 0 !important; } }

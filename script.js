@@ -443,6 +443,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const costAccountantInput_Page2 = document.getElementById('cost-accountant');
     const costTransformerSizeInput_Page2 = document.getElementById('cost-transformer-size');
 
+    // กันกดเบิ้ล: หน้าซูมออกบน PC ปุ่ม "บันทึกและปริ้น" หน้า 2 อยู่ตรงกับปุ่ม "ถัดไป" หน้า 1
+    // คลิกที่สอง (หรือเมาส์ที่กดเบิ้ลเอง) เลยไปโดนปุ่มพิมพ์ → ไม่รับคลิกปุ่มหน้า 2 ภายใน 1 วินาทีแรก
+    let step2ShownAt = 0, lastPrintAt = 0;
+    const tooSoon = () => Date.now() - step2ShownAt < 1000;
+    window.__step2TooSoon = tooSoon;
     if (btnNext) {
         btnNext.addEventListener('click', () => {
             if(peaNoInput_Page1) costPeaNoInput_Page2.value = peaNoInput_Page1.value;
@@ -471,6 +476,7 @@ document.addEventListener('DOMContentLoaded', () => {
             
             step1.style.display = 'none';
             step2.style.display = 'block';
+            step2ShownAt = Date.now();
             window.scrollTo(0, 0);
         });
     }
@@ -856,6 +862,8 @@ async function loadHistoryRecord(id, options = {}) {
 
     async function generatePrintView(e) {
         if (e) e.preventDefault();
+        if (tooSoon() || Date.now() - lastPrintAt < 2000) return;   // กันคลิกเบิ้ล/พิมพ์ซ้อน
+        lastPrintAt = Date.now();
 	if (!logoBase64) {
             await fetchLogoAsBase64();
         }
@@ -867,9 +875,12 @@ async function loadHistoryRecord(id, options = {}) {
     // สร้าง HTML แบบฟอร์ม "บันทึกผลการบำรุงรักษาหม้อแปลง" จากค่าในฟอร์มปัจจุบัน
     // (ใช้ร่วมกับ letters.js เพื่อพิมพ์แนบท้ายหนังสือแจ้งค่าใช้จ่าย)
     function buildRecordPrintHTML() {
+        // ช่องค่าที่วัด (แป้นตัวเลขบนมือถือไม่มีเครื่องหมาย -) → เว้นว่างไว้ = พิมพ์เป็น "-"
+        const DASH_IF_EMPTY = /^(meas-|gen-tap$|load-(cur|vol)-(pre|post)-|fuse-(hv|lv)-)/;
         const v = (id) => {
             const el = document.getElementById(id);
-            return el ? el.value : '';
+            const val = el ? el.value : '';
+            return (!String(val).trim() && DASH_IF_EMPTY.test(id)) ? '-' : val;
         };
         const check = (val, target) => val === target ? '✓' : '';
 
@@ -1421,6 +1432,7 @@ async function loadHistoryRecord(id, options = {}) {
     const btnSaveOnly = document.getElementById('btn-save-only');
     if (btnSaveOnly) btnSaveOnly.addEventListener('click', (e) => {
         e.preventDefault();
+        if (tooSoon()) return;
         saveToHistory();
         alert('✅ บันทึกข้อมูลสำเร็จแล้ว');
         showHomePage();

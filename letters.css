@@ -188,12 +188,12 @@
 }
 
 /* ---------- ท้ายหนังสือ (แผนก/โทร): ชิดมุมล่างซ้าย เหนือแถบสีม่วง-ทองของกระดาษหัวตรา
-   ตามตัวอย่าง: บรรทัดสุดท้ายจบที่ ~28.6 ซม. จากขอบบน (เหลือ ~1.1 ซม. ถึงขอบล่าง) ---------- */
-.lt-sheet { position: relative; padding-bottom: 110px; }
-.lt-footer { position: absolute; left: 113px; bottom: 42px; margin-top: 0; }
+   แถบของกระดาษสูงถึง ~1.9 ซม. จากขอบล่าง → บรรทัดสุดท้ายจบที่ ~2.3 ซม. จากขอบล่าง ---------- */
+.lt-sheet { position: relative; padding-bottom: 160px; }
+.lt-footer { position: absolute; left: 113px; bottom: 88px; margin-top: 0; }
 @media print {
-    .lt-sheet { min-height: 1054px !important; padding-bottom: 70px !important; }   /* สูงเต็มหน้า (A4 − ขอบ 8 มม.×2) */
-    .lt-footer { left: 68px; bottom: 3px; margin-top: 0 !important; }
+    .lt-sheet { min-height: 1054px !important; padding-bottom: 118px !important; }   /* สูงเต็มหน้า (A4 − ขอบ 8 มม.×2) */
+    .lt-footer { left: 68px; bottom: 56px; margin-top: 0 !important; }
 }
 .lt-cust-merge { margin-right: auto; display: inline-flex; align-items: center; gap: .4rem; font-size: .88rem; cursor: pointer; }
 .lt-cust-merge input { width: auto; }

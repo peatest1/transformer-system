@@ -137,6 +137,26 @@
         return s.replace(/[^\s]+/g, tok => /[A-Za-z]/.test(tok) ? tok : tok.replace(/\d/g, d => TH_DIGITS[d]));
     }
     const t = s => esc(td(s));        // แปลงเลข + escape สำหรับใส่ใน HTML
+    // ย่อหน้าในหนังสือ: กันคำที่ต้องอยู่ด้วยกันไม่ให้ถูกตัดคนละบรรทัด (จักขอบคุณยิ่ง / ๖๓๐ เควีเอ / PEA / วันที่ / จำนวนเงิน)
+    // และขึ้นบรรทัดใหม่ตรงที่กด Enter ไว้ในช่องข้อความ
+    const NB_MONTHS = '(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)';
+    const NB = [
+        /จัก\s*ขอบคุณ(?:อย่าง)?ยิ่ง/g,
+        /(?:[0-9๐-๙][0-9๐-๙.,]*\s*)?(?:เควีเอ|kVA|KVA)/g,
+        /PEA\s+[A-Za-z0-9๐-๙-]+/g,
+        new RegExp('[0-9๐-๙]{1,2}\\s+' + NB_MONTHS + '\\s+[0-9๐-๙]{4}', 'g'),
+        /จำนวน\s+[0-9๐-๙]+\s*(?:เครื่อง|ชุด|ลูก|ฉบับ)/g,
+        /[0-9๐-๙][0-9๐-๙.,]*\s*บาท(?:ถ้วน)?/g
+    ];
+    function keepTogether(html) {
+        // ทำทีละกฎ โดยไม่ไปแตะข้อความที่อยู่ใน span ที่ครอบไว้แล้ว
+        NB.forEach(re => {
+            html = html.split(/(<span class="lt-nb">[^<]*<\/span>)/).map(part =>
+                part.startsWith('<span') ? part : part.replace(re, m => `<span class="lt-nb">${m}</span>`)).join('');
+        });
+        return html;
+    }
+    const tp = s => keepTogether(t(String(s === null || s === undefined ? '' : s).trim())).replace(/\n/g, '<br>');
 
     const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
     const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -839,10 +859,10 @@
             <div class="lt-sheet">
                 ${headerHtml(c)}
                 ${metaHtml(x, L.to)}
-                <p class="lt-p">${t(fill(x.intro, L))}</p>
+                <p class="lt-p">${tp(fill(x.intro, L))}</p>
                 ${tables}
-                ${paras(fill(x.body, L)).map(p => `<p class="lt-p">${t(p)}</p>`).join('')}
-                <p class="lt-p">${t(x.closing)}</p>
+                ${paras(fill(x.body, L)).map(p => `<p class="lt-p">${tp(p)}</p>`).join('')}
+                <p class="lt-p">${tp(x.closing)}</p>
                 ${signHtml(x)}
             </div>`;
     }
@@ -860,14 +880,14 @@
             <div class="lt-sheet">
                 ${headerHtml(c)}
                 ${metaHtml(x, L.to)}
-                <p class="lt-p">${t(`ด้วยการไฟฟ้าส่วนภูมิภาคสาขาเบตง ขอแจ้งค่าใช้จ่ายในการตรวจสอบและบำรุงรักษาหม้อแปลงของ ${L.customer} เมื่อวันที่ ${L.dateText || fullDate(L.doneDate)} PEA ${L.pea} ขนาด ${L.kva} เควีเอ จำนวน ${L.count} เครื่อง โดยมีค่าใช้จ่ายดังนี้`)}</p>
+                <p class="lt-p">${tp(`ด้วยการไฟฟ้าส่วนภูมิภาคสาขาเบตง ขอแจ้งค่าใช้จ่ายในการตรวจสอบและบำรุงรักษาหม้อแปลงของ ${L.customer} เมื่อวันที่ ${L.dateText || fullDate(L.doneDate)} PEA ${L.pea} ขนาด ${L.kva} เควีเอ จำนวน ${L.count} เครื่อง โดยมีค่าใช้จ่ายดังนี้`)}</p>
                 <table class="lt-costs">
                     ${L.costs.map((k, i) => `<tr><td>${t((i + 1) + '. ' + k.item)}</td><td class="r">${t(money(k.amount))} บาท</td></tr>`).join('')}
                     <tr><td>${t((L.costs.length + 1) + '. ภาษีมูลค่าเพิ่ม 7 %')}</td><td class="r">${t(money(vat))} บาท</td></tr>
                     <tr><td class="lt-indent">เป็นเงินทั้งสิ้น</td><td class="r">${t(money(total))} บาท</td></tr>
                 </table>
-                <p class="lt-sum">รวมเป็นเงินทั้งสิ้น ${t(money(total))} บาท ( ${t(bahtText(total))} )</p>
-                <p class="lt-p">${t(x.closing)}</p>
+                <p class="lt-sum">รวมเป็นเงินทั้งสิ้น <span class="lt-nb">${t(money(total))} บาท</span> <span class="lt-nb">( ${t(bahtText(total))} )</span></p>
+                <p class="lt-p">${tp(x.closing)}</p>
                 ${signHtml(x)}
             </div>`;
     }

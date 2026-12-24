@@ -208,3 +208,4 @@
 .lt-done-ic { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #F3EEE4; color: #9A5A24; }
 .lt-done-foot { justify-content: center; position: static; box-shadow: none; }
 @media print { #lt-done-modal { display: none !important; } }
+.lt-nb { white-space: nowrap; }

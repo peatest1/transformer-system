@@ -712,3 +712,31 @@ html.role-previewing .hs-main, html.role-previewing .tr-page-body { padding-bott
 
 /* พิมพ์: กรอบหน้าฟอร์มสูงเต็มจอ (min-height 100vh) ทำให้มีหน้าว่างหน้าแรกตอนพิมพ์ → ซ่อนทั้งกรอบ (เนื้อหาพิมพ์อยู่ใน #print-container) */
 @media print { #form-page, #home-page, #registry-page, #jobs-page, #settings-page { display: none !important; min-height: 0 !important; } }
+
+/* ===== ฟอร์มบันทึกบนมือถือ: การ์ดทีละรายการ (mobile-form.js) ===== */
+.mf-list { display: flex; flex-direction: column; gap: 8px; }
+.mf-grp { font-size: 0.85rem; font-weight: 700; color: var(--primary-color, #3D2352); margin: 8px 2px 0; }
+.mf-item { border: 1px solid var(--border-color, #ECE3D6); border-radius: 14px; padding: 10px 12px; background: #fff; }
+.mf-item.mf-bad { border-color: #F0B9B3; background: #FFFBFA; }
+.mf-t { font-weight: 600; font-size: 1rem; line-height: 1.3; }
+.mf-std { font-size: 0.82rem; color: var(--text-muted, #8A8094); }
+.mf-line { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.mf-line:empty { display: none; }
+.mf-line > input { flex: 1 1 auto; min-width: 0; width: auto !important; }
+.mf-unit { font-size: 0.85rem; color: var(--text-muted, #8A8094); flex: none; }
+.mf-seg { display: inline-flex; border: 1px solid var(--border-color, #ECE3D6); border-radius: 10px; overflow: hidden; flex: none; }
+.mf-seg-full { display: flex; flex: 1 1 auto; }
+.mf-seg button { font-family: inherit; font-size: 0.9rem; font-weight: 600; border: 0; background: #fff; color: var(--text-muted, #8A8094);
+    padding: 0.55rem 0.7rem; cursor: pointer; flex: 1 1 0; white-space: nowrap; }
+.mf-seg button + button { border-left: 1px solid var(--border-color, #ECE3D6); }
+.mf-seg button.on { background: #E3F4E8; color: #1E6B3A; }
+.mf-seg button.onbad { background: #FBE7E6; color: #9B2C24; }
+.mf-hidden-sel { display: none !important; }
+.mf-note { display: none; margin-top: 8px; }
+.mf-note > input { width: 100%; }
+.mf-item.mf-show-note .mf-note { display: block; }
+.mf-add { display: block; margin-top: 6px; background: none; border: 0; padding: 0.15rem 0; font-family: inherit; font-size: 0.82rem;
+    color: var(--text-muted, #8A8094); text-decoration: underline; cursor: pointer; }
+.mf-item.mf-show-note .mf-add { display: none; }
+@media (min-width: 701px) { .mf-list { display: none !important; } }
+@media print { .mf-list { display: none !important; } }

@@ -864,6 +864,7 @@ async function loadHistoryRecord(id, options = {}) {
         if (e) e.preventDefault();
         if (tooSoon() || Date.now() - lastPrintAt < 2000) return;   // กันคลิกเบิ้ล/พิมพ์ซ้อน
         lastPrintAt = Date.now();
+        if (window.TRCostSign) await Promise.race([TRCostSign.load(), new Promise(r => setTimeout(r, 2000))]);
 	if (!logoBase64) {
             await fetchLogoAsBase64();
         }
@@ -1299,6 +1300,7 @@ async function loadHistoryRecord(id, options = {}) {
         }
     }
 
+    const escCS = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     function buildCostPage() {
         const cv = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
         const fmtNum = n => n.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
@@ -1322,7 +1324,7 @@ async function loadHistoryRecord(id, options = {}) {
                         <img src="${logoBase64}" alt="PEA Logo">
                     </div>
                     <div class="p-header-center">
-                        <div class="p-title">รายละเอียดการคิดค่าใช้จ่ายในการตรวจสอบและบำรุงรักษาหม้อแปลงของ กฟส.เบตง</div>
+                        <div class="p-title">${window.TRCostSign ? escCS(TRCostSign.title()) : 'รายละเอียดการคิดค่าใช้จ่ายในการตรวจสอบและบำรุงรักษาหม้อแปลงของ กฟส.เบตง'}</div>
                     </div>
                     <div class="p-logo-right"></div>
                 </div>
@@ -1401,28 +1403,7 @@ async function loadHistoryRecord(id, options = {}) {
                     </tbody>
                 </table>
 
-                <div style="display:flex; justify-content:space-between; margin-top:25px; font-size:14pt;">
-                    <div class="print-signature-box" style="text-align:center; width:48%; min-width:140px;">
-                        <div style="margin-bottom:5px;">ลงชื่อ <span class="p-dotted" style="min-width:110px;"></span> ผู้คิดค่าบริการ</div>
-                        <div>(${v('cost-accountant') || '....................................'})</div>
-                        <div>${v('cost-accountant-pos') || ''}</div>
-                    </div>
-                    <div style="text-align:center; width:42%;">
-                        <div>เรียน ผจก.กฟส.เบตง</div>
-                        <div>เพื่อโปรดอนุมัติเรียกเก็บค่าใช้จ่ายฯ ต่อไป</div>
-
-                        <div style="margin-top:25px;">ลงชื่อ <span class="p-dotted" style="min-width:130px;"></span></div>
-                        <div>( <span class="p-dotted" style="min-width:130px;"></span> )</div>
-                        <div>ตำแหน่ง <span class="p-dotted" style="min-width:130px;"></span></div>
-
-                        <div style="margin-top:20px;">ผบส., ผบร.</div>
-                        <div>อนุมัติและดำเนินการในส่วนเกี่ยวข้องต่อไป</div>
-
-                        <div style="margin-top:25px;">ลงชื่อ <span class="p-dotted" style="min-width:130px;"></span></div>
-                        <div>( <span class="p-dotted" style="min-width:130px;"></span> )</div>
-                        <div>ตำแหน่ง <span class="p-dotted" style="min-width:130px;"></span></div>
-                    </div>
-                </div>
+                ${window.TRCostSign ? TRCostSign.signHtml(v('cost-accountant'), v('cost-accountant-pos')) : ''}
             </div>
         </div>`;
     }
